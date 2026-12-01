@@ -338,6 +338,9 @@ for codec in args.codecs.split(','):
         notices(codec, ['magick', 'png', 'zlib', 'lcms'])
     elif codec == 'resize':
         stb = source('stb')
-        bridge(codec, [], cflags=['-I' + str(stb)])
+        cflags = ['-I' + str(stb)]
+        if args.platform == 'linux-x64-musl':
+            cflags.append('-mavx2')
+        bridge(codec, [], cflags=cflags)
         notices(codec, ['stb'])
     else: raise ValueError('Unknown codec: ' + codec)

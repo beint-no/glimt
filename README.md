@@ -14,7 +14,7 @@ image utilities, subprocesses in the conversion path, or runtime downloads.
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:all:0.9.0")
+    implementation("no.beint.glimt:all:0.10.0")
 }
 ```
 
@@ -89,7 +89,7 @@ limits.
 Install only the decoders you need. `avif` supplies the encoder and reads AVIF.
 
 ```kotlin
-val glimt = "0.9.0"
+val glimt = "0.10.0"
 dependencies {
     implementation("no.beint.glimt:avif:$glimt")
     runtimeOnly("no.beint.glimt:jpeg:$glimt")
@@ -104,7 +104,7 @@ For JPEG output instead of AVIF, replace the `avif` encoder with `jpegli` while
 keeping only the input decoders and optional resize module you need:
 
 ```kotlin
-val glimt = "0.9.0"
+val glimt = "0.10.0"
 dependencies {
     implementation("no.beint.glimt:jpegli:$glimt")
     runtimeOnly("no.beint.glimt:jpeg:$glimt")
@@ -244,7 +244,7 @@ must make:
 | --- | --- |
 | `macos-arm64` | macOS 26+, Apple Silicon |
 | `linux-x64-glibc` | Linux x86-64, glibc 2.43+; built and tested on Ubuntu 26.04 |
-| `linux-x64-musl` | Linux x86-64, musl 1.2.6; Alpine 3.24/BellSoft hardened base |
+| `linux-x64-musl` | Linux x86-64, musl 1.2.6; Alpine 3.24/BellSoft hardened base. The resize module requires AVX2. |
 
 Windows, Linux ARM64 and Intel macOS binaries are not published in this release.
 Only OS libraries are expected on the machine. Glimt extracts checksum-verified

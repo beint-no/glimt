@@ -42,7 +42,7 @@ The glibc libraries are built against glibc 2.43 on Ubuntu 26.04 and verified
 in clean Ubuntu 26.04 images.
 
 The musl libraries are built on Alpine 3.24 with musl 1.2.6 and tested in the
-BellSoft hardened musl image used on AX42. Detection inspects the libc mapped into the JVM, so installing musl tools
+BellSoft hardened musl image used on AX42. The musl resize library requires an AVX2-capable CPU. Detection inspects the libc mapped into the JVM, so installing musl tools
 on a glibc host does not cause the wrong bundle to be selected.
 
 The extraction parent defaults to `java.io.tmpdir`. It must be writable and
@@ -65,7 +65,7 @@ default, so there are no exclusions or filename filters:
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:all:0.9.0") {
+    implementation("no.beint.glimt:all:0.10.0") {
         capabilities {
             requireCapability("no.beint.glimt:all-platform-macos-arm64")
         }
@@ -76,7 +76,7 @@ dependencies {
 Selective codec bundles use the same convention on every Glimt dependency:
 
 ```kotlin
-val glimt = "0.9.0"
+val glimt = "0.10.0"
 dependencies {
     implementation("no.beint.glimt:jpegli:$glimt") {
         capabilities {

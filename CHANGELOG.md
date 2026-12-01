@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0
+
+* Build Apple Silicon libraries on macOS 26 with a macOS 26 deployment target. Build the Linux musl libraries on Alpine 3.24 and verify them in the BellSoft runtime used on AX42. The JVM smoke test compiles for JDK 27.
+
 ## 0.8.0
 
 * Upgrade stb_image_resize2 from 2.18 to 2.51 in its maintained upstream repository. The new resize implementation changes rounding and can change RGB values under fully transparent pixels. Regenerate byte-for-byte resize fixtures when adopting this release.

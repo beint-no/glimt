@@ -25,7 +25,7 @@ for module in modules:
         jars = [p for p in folder.glob('*.jar') if not p.name.endswith(('-javadoc.jar', '-sources.jar'))]
         if len(jars) != 1: raise RuntimeError('Build module first: ' + str(folder))
         shutil.copy2(jars[0], target / 'lib')
-subprocess.run(['javac', '--release', '26', '--module-path', str(target / 'lib'), '-d', str(target / 'classes'),
+subprocess.run(['javac', '--release', '27', '--module-path', str(target / 'lib'), '-d', str(target / 'classes'),
                 *map(str, (ROOT / 'tools/smoke-src').rglob('*.java'))], check=True)
 subprocess.run(['jar', '--create', '--file', str(target / 'lib/smoke.jar'), '-C', str(target / 'classes'), '.'], check=True)
 corpus = ROOT / 'tests/src/test/resources/corpus'

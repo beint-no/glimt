@@ -44,7 +44,7 @@ if args.sanitize:
     for variable in ('CFLAGS', 'CXXFLAGS', 'LDFLAGS'):
         ENV[variable] = '-fsanitize=address,undefined -fno-omit-frame-pointer'
 if platform.system() == 'Darwin':
-    ENV['MACOSX_DEPLOYMENT_TARGET'] = '14.0'
+    ENV['MACOSX_DEPLOYMENT_TARGET'] = '26.0'
 
 def run(command, cwd=None):
     print('+', ' '.join(map(str, command)), flush=True)

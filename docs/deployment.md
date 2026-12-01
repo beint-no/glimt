@@ -41,8 +41,8 @@ artifacts; they are not templates for consumer applications.
 The glibc libraries are built against glibc 2.43 on Ubuntu 26.04 and verified
 in clean Ubuntu 26.04 images.
 
-The musl libraries target musl 1.2.5 and are tested in clean hardened musl
-images. Detection inspects the libc mapped into the JVM, so installing musl tools
+The musl libraries are built on Alpine 3.24 with musl 1.2.6 and tested in the
+BellSoft hardened musl image used on AX42. Detection inspects the libc mapped into the JVM, so installing musl tools
 on a glibc host does not cause the wrong bundle to be selected.
 
 The extraction parent defaults to `java.io.tmpdir`. It must be writable and

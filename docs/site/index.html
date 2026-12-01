@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Glimt is a modular JDK 26 image conversion library with bundled AVIF, JPEGli, JPEG, PNG, WebP, HEIC and JPEG XL codecs.">
+  <meta name="description" content="Glimt is a modular JDK 27 image conversion library with bundled AVIF, JPEGli, JPEG, PNG, WebP, HEIC and JPEG XL codecs.">
   <meta name="theme-color" content="#07110f">
   <meta property="og:title" content="Glimt — native image conversion for the JVM">
   <meta property="og:description" content="One dependency. Bundled codecs. No server setup or runtime downloads.">
@@ -29,7 +29,7 @@
   <main id="top">
     <section class="hero shell">
       <div class="hero-copy">
-        <div class="eyebrow"><span></span> JDK 26 · stable FFM · Apache-2.0</div>
+        <div class="eyebrow"><span></span> JDK 27 · stable FFM · Apache-2.0</div>
         <h1>Decode broadly.<br><em>Encode small.</em></h1>
         <p class="lede">Native-quality AVIF and JPEG conversion that deploys like an ordinary JVM library. No CLI, package installation, JNI, or runtime download.</p>
         <div class="actions">
@@ -46,7 +46,7 @@
       <div class="code-card" id="start">
         <div class="window-bar"><span></span><span></span><span></span><small>build.gradle.kts</small></div>
         <pre><code><i>dependencies</i> {
-    implementation(<strong>"no.beint.glimt:all:0.8.0"</strong>)
+    implementation(<strong>"no.beint.glimt:all:0.9.0"</strong>)
 }</code></pre>
         <div class="window-divider"></div>
         <div class="window-bar file"><small>Images.java</small></div>
@@ -93,16 +93,16 @@
         <p class="kicker">Start here</p>
         <h2>Everything in one line</h2>
         <p>The <code>all</code> artifact is the reliable default for services that accept user uploads. It includes every Glimt decoder and ReAI's Linux musl native bundles.</p>
-        <pre><code>implementation(<strong>"no.beint.glimt:all:0.8.0"</strong>)</code></pre>
+        <pre><code>implementation(<strong>"no.beint.glimt:all:0.9.0"</strong>)</code></pre>
       </div>
       <div class="choice-card small">
         <p class="kicker">When size matters</p>
         <h2>Build your exact bundle</h2>
         <p>Use the AVIF or JPEGli encoder, then add only the input formats and native resize module you need.</p>
-        <pre><code>implementation(<strong>"no.beint.glimt:jpegli:0.8.0"</strong>)
-runtimeOnly(<strong>"no.beint.glimt:jpeg:0.8.0"</strong>)
-runtimeOnly(<strong>"no.beint.glimt:png:0.8.0"</strong>)
-runtimeOnly(<strong>"no.beint.glimt:resize:0.8.0"</strong>)</code></pre>
+        <pre><code>implementation(<strong>"no.beint.glimt:jpegli:0.9.0"</strong>)
+runtimeOnly(<strong>"no.beint.glimt:jpeg:0.9.0"</strong>)
+runtimeOnly(<strong>"no.beint.glimt:png:0.9.0"</strong>)
+runtimeOnly(<strong>"no.beint.glimt:resize:0.9.0"</strong>)</code></pre>
       </div>
     </section>
 

@@ -14,6 +14,7 @@ import platform
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -72,11 +73,25 @@ def source(name):
     spec = LOCK[name]
     archive = WORK / 'archives' / (name + '.tar.gz')
     archive.parent.mkdir(parents=True, exist_ok=True)
-    if not archive.exists(): download(spec['url'], archive)
     expected = spec.get('tree_sha256', spec['sha256'])
-    actual = tree_hash(archive) if 'tree_sha256' in spec else hashlib.sha256(archive.read_bytes()).hexdigest()
-    if actual != expected:
-        raise RuntimeError('Source checksum mismatch: ' + name)
+
+    def matches_lock(path):
+        if 'tree_sha256' in spec:
+            return tree_hash(path) == expected
+        with path.open('rb') as stream:
+            return hashlib.file_digest(stream, 'sha256').hexdigest() == expected
+
+    try:
+        cached = archive.is_file() and matches_lock(archive)
+    except (tarfile.TarError, EOFError):
+        cached = False
+    if not cached:
+        with tempfile.TemporaryDirectory(dir=archive.parent) as staging:
+            candidate = Path(staging) / archive.name
+            download(spec['url'], candidate)
+            if not matches_lock(candidate):
+                raise RuntimeError('Source checksum mismatch: ' + name)
+            candidate.replace(archive)
     patches = []
     for patch in spec.get('patches', []):
         path = ROOT / 'patches' / patch['file']

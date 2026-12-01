@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1
+
+* Update libyuv for ARM64 clipping and pixel conversion fixes, and JPEGli for its color quantization fixes.
+
 ## 0.7.0
 
 * Synthesize and embed standard RGB ICC profiles via Little CMS in JPEGli for known SDR CICP colour spaces without an embedded ICC profile (Display P3, BT.709, BT.2020).

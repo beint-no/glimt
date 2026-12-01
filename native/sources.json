@@ -16,9 +16,9 @@
     "sha256": "6f5819c51649bce2571a23b1b0cd41eae2f57fc3f8908c7ec9e7047efb65ca13"
   },
   "jpegli": {
-    "version": "1d0b3565dd6f9fe933f9d40bf89dd2cd4fb26234",
-    "url": "https://github.com/google/jpegli/archive/1d0b3565dd6f9fe933f9d40bf89dd2cd4fb26234.tar.gz",
-    "sha256": "20086aaa34453e157e7a31906594dff2653b629cea8314b91022968267220ddd"
+    "version": "c7d342c25d3587ac0110c915989ad94f414b6c8d",
+    "url": "https://github.com/google/jpegli/archive/c7d342c25d3587ac0110c915989ad94f414b6c8d.tar.gz",
+    "sha256": "ba9ffab3d55b75c853c385b01ec1b1537845263267ca3094f3ecc8e86c5d0c32"
   },
   "jpegli-highway": {
     "version": "271a9a0ed9de1232d9117f1572c3fe28f8542ec1",
@@ -84,11 +84,11 @@
     "tree_sha256": "14670a4163512f40054ee1b27820904d1e1f59106cc617e6e0015832c96daea1"
   },
   "yuv": {
-    "version": "6c353fe691509afe8501424e8ac6845712eb6d83",
-    "url": "https://chromium.googlesource.com/libyuv/libyuv/+archive/6c353fe691509afe8501424e8ac6845712eb6d83.tar.gz",
-    "sha256": "aa7f9c9ab65b235bcd80a0c89ff2c72a9c88200ba087d82e29c6ab3db4ffa58b",
+    "version": "871eb273d03b82a04ddeb7ce6900e4e7548b867d",
+    "url": "https://chromium.googlesource.com/libyuv/libyuv/+archive/871eb273d03b82a04ddeb7ce6900e4e7548b867d.tar.gz",
+    "sha256": "37cfbee3ff8e2e3c8abee273123ef5a2dcf7e25a860b542cf20c70deaab9ea10",
     "strip": false,
-    "tree_sha256": "61566d9140665f202cbaa0950a946328c891647710885ae5b80db355d9242960"
+    "tree_sha256": "ce6f0f32bcb764cb33cbe70db726ed03033f2ce95c0298d0992ce265d6b34255"
   },
   "dav1d": {
     "version": "1.5.5",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+* Upgrade stb_image_resize2 from 2.18 to 2.51 in its maintained upstream repository. The new resize implementation changes rounding and can change RGB values under fully transparent pixels. Regenerate byte-for-byte resize fixtures when adopting this release.
+* Use the upstream sRGB table indexing fix in place of the local patch.
+
 ## 0.7.1
 
 * Update libyuv for ARM64 clipping and pixel conversion fixes, and JPEGli for its color quantization fixes.

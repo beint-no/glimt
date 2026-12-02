@@ -27,6 +27,7 @@ parser.add_argument('--platform', default='macos-arm64' if platform.system() == 
 parser.add_argument('--codecs', default='avif,jpeg,jpegli,png,webp,heic,jxl,extra,resize')
 parser.add_argument('--jobs', type=int, default=min(8, os.cpu_count() or 2))
 parser.add_argument('--sanitize', action='store_true', help='Build instrumented codecs in a separate output tree')
+parser.add_argument('--resize-avx2', action='store_true', help='Enable AVX2 for the resize bridge even outside linux-x64-musl')
 parser.add_argument('--fetch-sources', action='store_true', help='Download and verify every pinned source archive, then stop')
 args = parser.parse_args()
 WORK = ROOT / '.work'
@@ -339,7 +340,7 @@ for codec in args.codecs.split(','):
     elif codec == 'resize':
         stb = source('stb')
         cflags = ['-I' + str(stb)]
-        if args.platform == 'linux-x64-musl':
+        if args.platform == 'linux-x64-musl' or args.resize_avx2:
             cflags.append('-mavx2')
         bridge(codec, [], cflags=cflags)
         notices(codec, ['stb'])

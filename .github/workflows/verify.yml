@@ -132,6 +132,13 @@ jobs:
           CC: clang
           CXX: clang++
         run: python native/sanitize.py
+      - name: Run AVX2 resize harness under ASan and UBSan
+        env:
+          CC: clang
+          CXX: clang++
+        run: |
+          python native/build.py --sanitize --codecs resize --resize-avx2
+          python native/sanitize.py --codecs resize
       - name: Preserve instrumented build for diagnosis
         if: always() && steps.instrumented-codecs.outcome == 'success' && steps.sanitizer-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

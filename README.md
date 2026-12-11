@@ -6,7 +6,6 @@ Glimt converts images to AVIF or optimized JPEG using JDK 27 FFM and bundled
 native codecs. It has no JNI, third-party Java runtime dependencies, installed
 image utilities, subprocesses in the conversion path, or runtime downloads.
 
-[Website](https://beint-no.github.io/glimt/) ·
 [Javadocs](https://javadoc.io/doc/no.beint.glimt/core/latest/index.html) ·
 [Maven Central](https://central.sonatype.com/namespace/no.beint.glimt)
 

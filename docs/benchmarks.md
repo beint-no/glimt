@@ -26,11 +26,6 @@ The suite contains:
   preserving source dimensions or bounding the longest edge to 2400 pixels.
 * `ConcurrentConversionBenchmark`: one and four simultaneous thumbnail conversions.
 
-The [September 2026 performance audit](performance-audit-2026-09.md) records the
-latest orientation measurements, build findings and queue cancellation fix.
-The [third pass](performance-third-pass-2026-09.md) covers the libavif colour
-conversion patch, uninitialized orientation buffers and in-place WebP decoding.
-
 ## 0.4.0 JPEGli measurements
 
 On the same Apple M5 Max/JDK 26 setup, the 4032 x 3024 licensed camera photo

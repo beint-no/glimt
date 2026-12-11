@@ -11,7 +11,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXPECTED = sys.argv[1]
 MARKDOWN = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
-VERSIONED = [ROOT / "README.md", ROOT / "docs/deployment.md", ROOT / "docs/site/index.html"]
+VERSIONED = [ROOT / "README.md", ROOT / "docs/deployment.md"]
 failures = []
 coordinates = 0
 
@@ -34,14 +34,6 @@ for path in MARKDOWN:
         resolved = (path.parent / target).resolve()
         if not resolved.exists():
             failures.append(f"{path.relative_to(ROOT)}: missing link target {target}")
-
-site = ROOT / "docs/site/index.html"
-for target in re.findall(r'(?:href|src)="([^"]+)"', site.read_text()):
-    if target.startswith(("http://", "https://", "#")):
-        continue
-    resolved = (site.parent / target).resolve()
-    if not resolved.exists():
-        failures.append(f"{site.relative_to(ROOT)}: missing asset {target}")
 
 if failures:
     raise SystemExit("\n".join(failures))

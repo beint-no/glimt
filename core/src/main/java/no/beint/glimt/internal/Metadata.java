@@ -23,6 +23,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
                 int length = (input[pos] & 255) * 256 + (input[pos + 1] & 255);
                 if (length < 2 || length > input.length - pos) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid JPEG marker size");
                 if (marker == 0xe1 && Formats.text(input, pos + 2, "Exif\0\0")) {
+                    if (length - 2 > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
                     int parsed = exif(input, pos + 8, length - 8);
                     if (parsed != 0 && orientation == 1) orientation = parsed;
                 }

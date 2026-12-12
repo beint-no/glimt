@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1
+
+* Enforce `DecodeLimits.maxMetadataBytes` on JPEG EXIF payloads before reading orientation, including the six-byte EXIF identifier. Default limits are unchanged.
+* Avoid allocating a byte array for each text signature comparison during format detection and metadata scans.
+* Update ImageMagick in the optional `extra` bundle to 7.1.2-37.
+
 ## 0.10.0
 
 * Use AVX2 in the Linux x64 musl resize library. On AX42, resizing a 1920 × 1440 sRGB image to 320, 960 or 1280 pixels took 4–15% less time in the native resize step.

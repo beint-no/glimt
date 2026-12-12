@@ -40,7 +40,7 @@ libheif and libde265 are separate shared libraries beside the HEIC bridge;
 they are not statically merged into it. To use modified builds:
 
 1. Unpack the matching `heic-<platform>-<version>-sources.jar`.
-2. Run `python3 native/build.py --platform <platform> --codecs heic`, modifying
+2. Run `uv run --script native/build.py --platform <platform> --codecs heic`, modifying
    the included pinned upstream sources as desired before compilation.
 3. Keep the bridge and its dependencies together with the loader-relative names
    established by the recipe.

@@ -1,27 +1,41 @@
 # Deployment
 
-## Normal applications
+## Choose a native bundle
 
-Add a Glimt codec or `all`, enable native access, and deploy the application as
-usual. Codec modules include the Linux x64 musl resource JAR used by ReAI's
-production image by default. Glimt extracts the matching bundle to a private
-checksum-verified directory and loads it through FFM.
+| Gradle platform | Runtime |
+| --- | --- |
+| `linux-x64-musl` (default) | Alpine 3.24, musl 1.2.6. Resize requires AVX2. |
+| `linux-x64-glibc` | glibc 2.43+, tested on Ubuntu 26.04 |
+| `macos-arm64` | Apple Silicon, macOS 26+ |
+| `portable` | All three platforms |
 
-Consumers do not install libavif, JPEGli, ImageMagick or command-line tools, set
-a native library path, copy Glimt's Dockerfiles, or download code at startup.
-Only this JVM option is required on the classpath:
+For the default, use the [quick start](../README.md). To replace the default
+bundle, request the platform capability on `all` or on each native codec you
+select. For example, to read JPEG and PNG and write resized AVIF on Linux
+with glibc, use these Gradle Kotlin DSL dependencies.
 
-```text
---enable-native-access=ALL-UNNAMED
+```kotlin
+dependencies {
+    implementation("no.beint.glimt:avif:0.10.1") {
+        capabilities { requireCapability("no.beint.glimt:avif-platform-linux-x64-glibc") }
+    }
+    for (module in listOf("jpeg", "png", "resize")) {
+        runtimeOnly("no.beint.glimt:$module:0.10.1") {
+            capabilities { requireCapability("no.beint.glimt:$module-platform-linux-x64-glibc") }
+        }
+    }
+}
 ```
 
-On the module path grant access to `no.beint.glimt` instead. Spring Boot's normal
-executable JAR packaging retains the service descriptors and native resource
-JARs. A custom shaded JAR must merge `META-INF/services` entries.
+For a single application that runs on every supported platform, use
+`implementation("no.beint.glimt:all:0.10.1")` with the capability
+`no.beint.glimt:all-platform-portable`.
 
-For an executable classpath JAR, the application can record the permission in
-its main manifest instead of supplying a launcher argument. Configuring every
-`Jar` task also covers Spring Boot's `bootJar`:
+## Launch and packaging
+
+Grant native access to `ALL-UNNAMED` on the classpath or `no.beint.glimt`
+on the module path. For an executable classpath JAR, including Spring Boot's
+`bootJar`, the application can grant access in its manifest.
 
 ```kotlin
 tasks.withType<Jar>().configureEach {
@@ -29,69 +43,11 @@ tasks.withType<Jar>().configureEach {
 }
 ```
 
-Only the manifest of the executable application JAR grants this permission; a
-dependency cannot grant native access to the application's unnamed module.
+Glimt discovers codecs and native bundles through ServiceLoader. Spring Boot
+preserves the descriptors. Shaded JARs must merge `META-INF/services`.
 
-## Containers
-
-Glimt works in glibc and musl containers without extra OS packages. Its own
-`native/Dockerfile.*` and `tools/Dockerfile.*` files build and verify release
-artifacts; they are not templates for consumer applications.
-
-The glibc libraries are built against glibc 2.43 on Ubuntu 26.04 and verified
-in clean Ubuntu 26.04 images.
-
-The musl libraries are built on Alpine 3.24 with musl 1.2.6 and tested in the
-BellSoft hardened musl image used on AX42. The musl resize library requires an AVX2-capable CPU. Detection inspects the libc mapped into the JVM, so installing musl tools
-on a glibc host does not cause the wrong bundle to be selected.
-
-The extraction parent defaults to `java.io.tmpdir`. It must be writable and
-permit native library loading. Use an existing private writable parent when a
-container mounts `/tmp` with `noexec`:
-
-```text
--Dglimt.native.cache=/opt/application/native-cache
-```
-
-Glimt creates a new mode-0700 process directory beneath that parent and verifies
-every extracted file before loading it.
-
-## Selecting another platform
-
-The ordinary coordinates intentionally produce the ReAI deployment default:
-Linux x64 musl. A Gradle consumer targeting macOS ARM64 or Linux x64 glibc asks
-for that module's platform capability. The selected variant replaces the
-default, so there are no exclusions or filename filters:
-
-```kotlin
-dependencies {
-    implementation("no.beint.glimt:all:0.10.1") {
-        capabilities {
-            requireCapability("no.beint.glimt:all-platform-macos-arm64")
-        }
-    }
-}
-```
-
-Selective codec bundles use the same convention on every Glimt dependency:
-
-```kotlin
-val glimt = "0.10.1"
-dependencies {
-    implementation("no.beint.glimt:jpegli:$glimt") {
-        capabilities {
-            requireCapability("no.beint.glimt:jpegli-platform-linux-x64-glibc")
-        }
-    }
-    runtimeOnly("no.beint.glimt:jpeg:$glimt") {
-        capabilities {
-            requireCapability("no.beint.glimt:jpeg-platform-linux-x64-glibc")
-        }
-    }
-}
-```
-
-Use `macos-arm64`, `linux-x64-glibc`, or `linux-x64-musl` in the capability name.
-Choose `portable` to include all published platforms in one artifact, for example
-`no.beint.glimt:all-platform-portable`. A missing bundle fails with an error
-naming the exact artifact required for the detected runtime.
+Glimt extracts the matching libraries into a private directory under
+`java.io.tmpdir` and verifies their checksums before loading them. If the
+parent is read-only or mounted with `noexec`, set
+`-Dglimt.native.cache=/opt/application/native-cache` to an existing writable
+directory that permits loading shared libraries.

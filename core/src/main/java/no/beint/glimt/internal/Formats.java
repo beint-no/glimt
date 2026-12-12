@@ -1,6 +1,5 @@
 package no.beint.glimt.internal;
 
-import java.nio.charset.StandardCharsets;
 import no.beint.glimt.ImageFormat;
 
 /** @hidden */
@@ -71,9 +70,9 @@ public final class Formats {
         return false;
     }
     public static boolean text(byte[] data, int offset, String value) {
-        byte[] bytes = value.getBytes(StandardCharsets.ISO_8859_1);
-        if (offset < 0 || offset > data.length - bytes.length) return false;
-        for (int i = 0; i < bytes.length; i++) if (data[offset + i] != bytes[i]) return false;
+        int length = value.length();
+        if (offset < 0 || offset > data.length - length) return false;
+        for (int i = 0; i < length; i++) if ((data[offset + i] & 255) != value.charAt(i)) return false;
         return true;
     }
     private static boolean matches(byte[] data, int offset, int... bytes) {

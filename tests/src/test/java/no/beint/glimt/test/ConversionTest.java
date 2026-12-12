@@ -88,6 +88,20 @@ class ConversionTest {
         assertEquals(97, result.width());
         assertEquals(73, result.height());
     }
+    @Test void enforcesJpegExifPayloadLimitBeforeReadingOrientation() throws Exception {
+        byte[] source = fixture("orientation-6.jpg");
+        int app1Length = Short.toUnsignedInt(java.nio.ByteBuffer.wrap(source).getShort(4));
+        int payload = app1Length - 2; // The APP1 length includes its own two bytes.
+        var exact = DecodeLimits.DEFAULT.withMaxMetadataBytes(payload);
+        var result = ImageConverter.builder().effort(0).limits(exact).build().convert(source);
+        assertEquals(73, result.width());
+        assertEquals(97, result.height());
+
+        var smaller = exact.withMaxMetadataBytes(payload - 1);
+        var converter = ImageConverter.builder().limits(smaller).build();
+        var error = assertThrows(ImageException.class, () -> converter.convert(source));
+        assertEquals(ImageException.Reason.LIMITS_EXCEEDED, error.reason());
+    }
     private static int indexOf(byte[] bytes, byte[] pattern) {
         outer:
         for (int i = 0; i <= bytes.length - pattern.length; i++) {

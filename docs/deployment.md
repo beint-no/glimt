@@ -65,7 +65,7 @@ default, so there are no exclusions or filename filters:
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:all:0.10.0") {
+    implementation("no.beint.glimt:all:0.10.1") {
         capabilities {
             requireCapability("no.beint.glimt:all-platform-macos-arm64")
         }
@@ -76,7 +76,7 @@ dependencies {
 Selective codec bundles use the same convention on every Glimt dependency:
 
 ```kotlin
-val glimt = "0.10.0"
+val glimt = "0.10.1"
 dependencies {
     implementation("no.beint.glimt:jpegli:$glimt") {
         capabilities {

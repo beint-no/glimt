@@ -80,7 +80,8 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     }
     if ((failed = glimt_allocate(out, limits)) != 0) goto done;
     int profile_status = tj3GetICCProfile(decoder, NULL, &profile_size);
-    if ((profile_status && !(profile_size == 0 && tj3GetErrorCode(decoder) == TJERR_WARNING && !icc_marker(data, (size_t)size))) || profile_size > limits->max_metadata_bytes) {
+    // TurboJPEG 3.2.2 reports a missing profile as fatal even for an untagged JPEG.
+    if (profile_size > limits->max_metadata_bytes || (profile_status && (profile_size || icc_marker(data, (size_t)size)))) {
         failed = glimt_fail(out, "Invalid or oversized JPEG colour profile"); goto done;
     }
     if (profile_size && tj3GetICCProfile(decoder, &profile, &profile_size)) { failed = glimt_fail(out, "Cannot read JPEG profile"); goto done; }

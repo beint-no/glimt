@@ -11,9 +11,9 @@
     ]
   },
   "jpeg": {
-    "version": "3.2.1",
-    "url": "https://github.com/libjpeg-turbo/libjpeg-turbo/archive/refs/tags/3.2.1.tar.gz",
-    "sha256": "6f5819c51649bce2571a23b1b0cd41eae2f57fc3f8908c7ec9e7047efb65ca13"
+    "version": "3.2.2",
+    "url": "https://github.com/libjpeg-turbo/libjpeg-turbo/archive/refs/tags/3.2.2.tar.gz",
+    "sha256": "4472c52069c5e42ceb073ecf56cfb88c832227c7e04a6d2b53fe32cd47c7e4d9"
   },
   "jpegli": {
     "version": "c7d342c25d3587ac0110c915989ad94f414b6c8d",
@@ -72,9 +72,9 @@
     "sha256": "24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2"
   },
   "magick": {
-    "version": "7.1.2-37",
-    "url": "https://github.com/ImageMagick/ImageMagick/archive/refs/tags/7.1.2-37.tar.gz",
-    "sha256": "197726f9d5834a74efcf31846edcada92ff9a939045916c1a2b267d5830fadb0"
+    "version": "7.1.2-38",
+    "url": "https://github.com/ImageMagick/ImageMagick/archive/refs/tags/7.1.2-38.tar.gz",
+    "sha256": "87b7fa4c3190143d77acf1ecf0006f2ac8b492bccbab018f7189ed0cc82e1605"
   },
   "aom": {
     "version": "3.15.3",

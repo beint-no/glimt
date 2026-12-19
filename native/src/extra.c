@@ -46,6 +46,8 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     ExceptionInfo *error = AcquireExceptionInfo();
     ImageInfo *info = AcquireImageInfo();
     Image *image = NULL;
+    uint8_t *raw_icc = NULL;
+    size_t icc_size = 0;
     int failed = 1;
     CopyMagickString(info->magick, format, MagickPathExtent);
     info->ping = MagickTrue;
@@ -74,8 +76,16 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     if (!ExportImagePixels(image, 0, 0, image->columns, image->rows, "RGBA",
             out->depth > 8 ? ShortPixel : CharPixel, out->pixels, error)) goto done;
     out->orientation = image->orientation >= 1 && image->orientation <= 8 ? (uint32_t)image->orientation : 1;
-    if (profile && (check_status = glimt_color(out, GetStringInfoDatum(profile), GetStringInfoLength(profile), limits)) != 0) {
-        failed = check_status; goto done;
+    if (profile) {
+        icc_size = GetStringInfoLength(profile);
+        if (icc_size > limits->max_metadata_bytes) {
+            failed = glimt_fail_code(out, GLIMT_ERR_LIMITS, "Oversized colour profile"); goto done;
+        }
+        if (icc_size) {
+            raw_icc = (uint8_t *)malloc(icc_size);
+            if (!raw_icc) { failed = glimt_fail(out, "Cannot allocate colour profile"); goto done; }
+            memcpy(raw_icc, GetStringInfoDatum(profile), icc_size);
+        }
     }
     failed = 0;
 done:
@@ -83,5 +93,7 @@ done:
     if (image) DestroyImageList(image);
     DestroyImageInfo(info); DestroyExceptionInfo(error);
     pthread_mutex_unlock(&mutex);
+    if (!failed && icc_size) failed = glimt_color(out, raw_icc, icc_size, limits);
+    free(raw_icc);
     return failed;
 }

@@ -35,20 +35,33 @@ static void clamp_samples(glimt_image *image) {
     }
 }
 
-static void clear_transparent_colour(glimt_image *image) {
+static int normalize_alpha(glimt_image *image) {
+    int transparent = 0;
     if (image->depth > 8) {
+        const uint16_t maximum = (uint16_t)((1u << image->depth) - 1u);
         for (uint32_t y = 0; y < image->height; y++) {
             uint16_t *row = (uint16_t *)(image->pixels + (uint64_t)y * image->stride);
-            for (uint32_t x = 0; x < image->width; x++) if (!row[x * 4 + 3])
-                row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = 0;
+            for (uint32_t x = 0; x < image->width; x++) {
+                const uint16_t alpha = row[x * 4 + 3];
+                if (alpha != maximum) {
+                    transparent = 1;
+                    if (!alpha) row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = 0;
+                }
+            }
         }
     } else {
         for (uint32_t y = 0; y < image->height; y++) {
             uint8_t *row = image->pixels + (uint64_t)y * image->stride;
-            for (uint32_t x = 0; x < image->width; x++) if (!row[x * 4 + 3])
-                row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = 0;
+            for (uint32_t x = 0; x < image->width; x++) {
+                const uint8_t alpha = row[x * 4 + 3];
+                if (alpha != 255) {
+                    transparent = 1;
+                    if (!alpha) row[x * 4] = row[x * 4 + 1] = row[x * 4 + 2] = 0;
+                }
+            }
         }
     }
+    return transparent;
 }
 
 API int glimt_resize(const glimt_image *in, const glimt_resize_options *options, glimt_image *out) {
@@ -85,6 +98,6 @@ API int glimt_resize(const glimt_image *in, const glimt_resize_options *options,
                       input_opaque ? STBIR_4CHANNEL : STBIR_RGBA, datatype, STBIR_EDGE_CLAMP, filters[options->filter]))
         return glimt_fail(out, "Native image resize failed");
     if (out->depth > 8 && out->depth < 16) clamp_samples(out);
-    if (!input_opaque) clear_transparent_colour(out);
+    if (!input_opaque) out->alpha = (uint32_t)normalize_alpha(out);
     return 0;
 }

@@ -2,6 +2,7 @@ package no.beint.glimt;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.foreign.Arena;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -11,6 +12,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import no.beint.glimt.internal.ConversionPipeline;
 import no.beint.glimt.spi.JpegEncoder;
+import no.beint.glimt.spi.PixelImage;
 
 /** Thread-safe, reusable image-to-JPEG converter backed by an installed JPEG encoder. */
 public final class JpegConverter {
@@ -74,12 +76,7 @@ public final class JpegConverter {
      * @throws ImageException for invalid input, unsupported features, missing natives or exceeded limits
      */
     public ConvertedImage convert(byte[] input) {
-        return pipeline.convert(input, (pixels, frames, format, arena) -> {
-            byte[] output = encoder.encode(pixels, options, arena);
-            if (output.length > options.maxOutputBytes())
-                throw new ImageException(ImageException.Reason.OUTPUT_LIMIT_EXCEEDED, "Encoded output exceeds configured limit");
-            return new ConvertedImage(output, pixels.width(), pixels.height(), 8, frames, format, ImageFormat.JPEG);
-        });
+        return pipeline.convert(input, this::encode);
     }
 
     /**
@@ -103,7 +100,14 @@ public final class JpegConverter {
      * @throws IOException when reading fails
      */
     public ConvertedImage convert(Path input) throws IOException {
-        try (InputStream stream = Files.newInputStream(input)) { return convert(stream); }
+        return pipeline.convert(input, this::encode);
+    }
+
+    private ConvertedImage encode(PixelImage pixels, int frames, ImageFormat format, boolean alphaNormalized, Arena arena) {
+        byte[] output = encoder.encode(pixels, options, arena);
+        if (output.length > options.maxOutputBytes())
+            throw new ImageException(ImageException.Reason.OUTPUT_LIMIT_EXCEEDED, "Encoded output exceeds configured limit");
+        return new ConvertedImage(output, pixels.width(), pixels.height(), 8, frames, format, ImageFormat.JPEG);
     }
 
     /**

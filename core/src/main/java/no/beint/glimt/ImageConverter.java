@@ -2,6 +2,7 @@ package no.beint.glimt;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.foreign.Arena;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -12,6 +13,7 @@ import java.util.Set;
 import no.beint.glimt.internal.Alpha;
 import no.beint.glimt.internal.ConversionPipeline;
 import no.beint.glimt.spi.AvifEncoder;
+import no.beint.glimt.spi.PixelImage;
 
 /** Thread-safe, reusable image-to-AVIF converter. Native buffers live only for a conversion. */
 public final class ImageConverter {
@@ -70,15 +72,7 @@ public final class ImageConverter {
      * @throws ImageException for invalid input, unsupported features, missing natives or exceeded limits
      */
     public ConvertedImage convert(byte[] input) {
-        return pipeline.convert(input, (pixels, frames, format, arena) -> {
-            // Lossless output must keep the decoded samples, including the
-            // invisible colour under transparent pixels.
-            byte[] output = encoder.encode(options.lossless() ? pixels : Alpha.normalize(pixels), options, arena);
-            if (output.length > options.maxOutputBytes())
-                throw new ImageException(ImageException.Reason.OUTPUT_LIMIT_EXCEEDED, "Encoded output exceeds configured limit");
-            int depth = options.bitDepth() == 0 ? Math.min(12, pixels.depth()) : options.bitDepth();
-            return new ConvertedImage(output, pixels.width(), pixels.height(), depth, frames, format, ImageFormat.AVIF);
-        });
+        return pipeline.convert(input, this::encode);
     }
     /**
      * Reads and converts an image while leaving the stream open.
@@ -100,7 +94,17 @@ public final class ImageConverter {
      * @throws IOException when reading fails
      */
     public ConvertedImage convert(Path input) throws IOException {
-        try (InputStream stream = Files.newInputStream(input)) { return convert(stream); }
+        return pipeline.convert(input, this::encode);
+    }
+    private ConvertedImage encode(PixelImage pixels, int frames, ImageFormat format, boolean alphaNormalized, Arena arena) {
+        // Lossless output must keep the decoded samples, including the
+        // invisible colour under transparent pixels.
+        PixelImage ready = options.lossless() || alphaNormalized ? pixels : Alpha.normalize(pixels);
+        byte[] output = encoder.encode(ready, options, arena);
+        if (output.length > options.maxOutputBytes())
+            throw new ImageException(ImageException.Reason.OUTPUT_LIMIT_EXCEEDED, "Encoded output exceeds configured limit");
+        int depth = options.bitDepth() == 0 ? Math.min(12, pixels.depth()) : options.bitDepth();
+        return new ConvertedImage(output, pixels.width(), pixels.height(), depth, frames, format, ImageFormat.AVIF);
     }
     /**
      * Atomically replaces the destination after conversion succeeds. The destination directory must exist.

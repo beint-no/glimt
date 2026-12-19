@@ -11,7 +11,9 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.ServiceLoader;
@@ -80,25 +82,41 @@ public final class NativeLibrary {
             // A private per-process directory prevents shared-cache substitution and symlink races.
             Path directory = Files.createTempDirectory(parent, "glimt-" + codec + "-",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
-            directory.toFile().deleteOnExit();
-            for (String name : hashes.stringPropertyNames().stream().sorted().toList()) {
-                if (!name.matches("[A-Za-z0-9_.-]+") || name.equals(".") || name.equals("..")) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Invalid native resource name");
-                Path output = directory.resolve(name);
-                try (InputStream resource = bundle.open(name)) {
-                    if (resource == null) throw new ImageException(ImageException.Reason.MISSING_CODEC, "Missing native resource: " + name);
-                    Files.copy(resource, output);
-                }
-                if (!Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS)) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Unsafe native extraction target");
+            List<Path> extracted = new ArrayList<>();
+            boolean loaded = false;
+            try {
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                try (InputStream stream = Files.newInputStream(output)) {
-                    byte[] buffer = new byte[64 * 1024]; int count;
-                    while ((count = stream.read(buffer)) != -1) digest.update(buffer, 0, count);
+                byte[] buffer = new byte[64 * 1024];
+                for (String name : hashes.stringPropertyNames().stream().sorted().toList()) {
+                    if (!name.matches("[A-Za-z0-9_.-]+") || name.equals(".") || name.equals("..")) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Invalid native resource name");
+                    Path output = directory.resolve(name);
+                    try (InputStream resource = bundle.open(name)) {
+                        if (resource == null) throw new ImageException(ImageException.Reason.MISSING_CODEC, "Missing native resource: " + name);
+                        Files.copy(resource, output);
+                    }
+                    extracted.add(output);
+                    if (!Files.isRegularFile(output, LinkOption.NOFOLLOW_LINKS)) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Unsafe native extraction target");
+                    digest.reset();
+                    try (InputStream stream = Files.newInputStream(output)) {
+                        int count;
+                        while ((count = stream.read(buffer)) != -1) digest.update(buffer, 0, count);
+                    }
+                    String actual = HexFormat.of().formatHex(digest.digest());
+                    if (!actual.equals(hashes.getProperty(name))) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Native SHA-256 mismatch: " + name);
                 }
-                String actual = HexFormat.of().formatHex(digest.digest());
-                if (!actual.equals(hashes.getProperty(name))) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Native SHA-256 mismatch: " + name);
-                output.toFile().deleteOnExit();
+                SymbolLookup lookup = SymbolLookup.libraryLookup(directory.resolve(filename), LIBRARY_LIFETIME);
+                directory.toFile().deleteOnExit();
+                for (Path file : extracted) file.toFile().deleteOnExit();
+                loaded = true;
+                return lookup;
+            } finally {
+                if (!loaded) {
+                    for (Path file : extracted) {
+                        try { Files.deleteIfExists(file); } catch (IOException ignored) {}
+                    }
+                    try { Files.deleteIfExists(directory); } catch (IOException ignored) {}
+                }
             }
-            return SymbolLookup.libraryLookup(directory.resolve(filename), LIBRARY_LIFETIME);
         } catch (IOException | NoSuchAlgorithmException exception) {
             throw new ImageException(ImageException.Reason.MISSING_CODEC, "Cannot load bundled " + codec + " for " + target, exception);
         } catch (IllegalCallerException exception) {

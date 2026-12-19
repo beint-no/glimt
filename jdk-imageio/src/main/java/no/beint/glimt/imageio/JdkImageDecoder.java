@@ -84,26 +84,29 @@ public final class JdkImageDecoder implements ImageDecoder {
             }
             long stride = (long)width * 4;
             MemorySegment pixels = arena.allocate(stride * height, 4);
-            if (background != 0) for (long offset = 0; offset < pixels.byteSize(); offset += 4) putArgb(pixels, offset, background);
+            if (background != 0 && (left != 0 || top != 0 || image.getWidth() != width || image.getHeight() != height)) {
+                int rgbaBackground = Integer.rotateLeft(background, 8);
+                for (long offset = 0; offset < pixels.byteSize(); offset += 4) pixels.set(RGBA, offset, rgbaBackground);
+            }
             int[] row = new int[image.getWidth()];
             for (int y = 0; y < image.getHeight(); y++) {
                 image.getRGB(0, y, row.length, 1, row, 0, row.length);
-                for (int x = 0; x < row.length; x++) {
-                    long offset = (y + (long)top) * stride + (x + (long)left) * 4;
-                    putArgb(pixels, offset, row[x]);
-                }
+                for (int x = 0; x < row.length; x++) row[x] = Integer.rotateLeft(row[x], 8);
+                MemorySegment.copy(row, 0, pixels, RGBA, (y + (long)top) * stride + (long)left * 4, row.length);
             }
             image.flush();
             int orientation = 1;
-            var metadata = reader.getImageMetadata(0);
-            if (format == ImageFormat.TIFF && metadata != null && metadata.isStandardMetadataFormatSupported()) {
-                Node value = find(metadata.getAsTree("javax_imageio_1.0"), "ImageOrientation");
-                String orientationValue = attributeText(value, "value");
-                if (orientationValue != null) orientation = switch (orientationValue) {
-                    case "FlipH" -> 2; case "Rotate180" -> 3; case "FlipV" -> 4;
-                    case "FlipHRotate90" -> 5; case "Rotate270" -> 6;
-                    case "FlipVRotate90" -> 7; case "Rotate90" -> 8; default -> 1;
-                };
+            if (format == ImageFormat.TIFF) {
+                var metadata = reader.getImageMetadata(0);
+                if (metadata != null && metadata.isStandardMetadataFormatSupported()) {
+                    Node value = find(metadata.getAsTree("javax_imageio_1.0"), "ImageOrientation");
+                    String orientationValue = attributeText(value, "value");
+                    if (orientationValue != null) orientation = switch (orientationValue) {
+                        case "FlipH" -> 2; case "Rotate180" -> 3; case "FlipV" -> 4;
+                        case "FlipHRotate90" -> 5; case "Rotate270" -> 6;
+                        case "FlipVRotate90" -> 7; case "Rotate90" -> 8; default -> 1;
+                    };
+                }
             }
             return new PixelImage(width, height, 8, count, orientation, 1, 13,
                 hasAlpha, stride, pixels, MemorySegment.NULL);
@@ -112,9 +115,6 @@ public final class JdkImageDecoder implements ImageDecoder {
         } catch (IOException | RuntimeException exception) {
             throw new ImageException(ImageException.Reason.INVALID_INPUT, "Cannot decode " + format, exception);
         } finally { reader.dispose(); }
-    }
-    private static void putArgb(MemorySegment pixels, long offset, int argb) {
-        pixels.set(RGBA, offset, Integer.rotateLeft(argb, 8));
     }
     private static Node find(Node node, String name) {
         if (node == null) return null;

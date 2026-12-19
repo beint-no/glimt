@@ -32,6 +32,7 @@ public final class AsyncImageConverter implements AutoCloseable {
         Objects.requireNonNull(input, "input");
         if (input.length < 1) return CompletableFuture.failedFuture(new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid input size"));
         if (input.length > converter.limits().maxInputBytes()) return CompletableFuture.failedFuture(new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Invalid input size"));
+        if (executor.isShutdown()) return CompletableFuture.failedFuture(new RejectedExecutionException("Glimt async converter is closed"));
         long size = input.length;
         while (true) {
             long previous = retained.get();

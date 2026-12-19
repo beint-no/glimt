@@ -2,12 +2,17 @@ package no.beint.glimt.test;
 
 import java.io.ByteArrayOutputStream;
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import no.beint.glimt.*;
+import no.beint.glimt.internal.Alpha;
 import no.beint.glimt.internal.Metadata;
 import no.beint.glimt.internal.NativeMemory;
 import no.beint.glimt.spi.NativeCodec;
+import no.beint.glimt.spi.PixelImage;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -201,5 +206,116 @@ class ApiContractTest {
         ConvertedImage converted = converter.convert(fixture("rgba.png"));
         assertEquals(10, converted.bitDepth());
         assertEquals(ImageFormat.AVIF, ImageFormat.detect(converted.bytes()));
+    }
+
+    @Test
+    void alphaNormalizeHandlesOpaquePrefixAndWideDepthsInSinglePass() {
+        try (Arena arena = Arena.ofConfined()) {
+            // 8-bit with padded stride: row 0 fully opaque, row 1 has transparent (dirty & clean) and semi-transparent pixels.
+            long stride8 = 3L * 4 + 3;
+            MemorySegment buf8 = arena.allocate(stride8 * 2, 1);
+            // Row 0: 3 opaque pixels
+            for (int x = 0; x < 3; x++) {
+                long off = x * 4L;
+                buf8.set(ValueLayout.JAVA_BYTE, off, (byte) (10 + x));
+                buf8.set(ValueLayout.JAVA_BYTE, off + 1, (byte) (20 + x));
+                buf8.set(ValueLayout.JAVA_BYTE, off + 2, (byte) (30 + x));
+                buf8.set(ValueLayout.JAVA_BYTE, off + 3, (byte) 255);
+            }
+            // Row 1: dirty transparent, clean transparent, semi-transparent
+            buf8.set(ValueLayout.JAVA_BYTE, stride8, (byte) 99);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 1, (byte) 88);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 2, (byte) 77);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 3, (byte) 0);
+            buf8.set(ValueLayout.JAVA_INT_UNALIGNED, stride8 + 4, 0);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 8, (byte) 55);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 9, (byte) 66);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 10, (byte) 77);
+            buf8.set(ValueLayout.JAVA_BYTE, stride8 + 11, (byte) 128);
+
+            PixelImage img8 = new PixelImage(3, 2, 8, 1, 1, 1, 13, true, stride8, buf8, MemorySegment.NULL);
+            PixelImage norm8 = Alpha.normalize(img8);
+            assertSame(img8, norm8);
+            assertTrue(norm8.hasAlpha());
+            assertArrayEquals(new byte[]{10, 20, 30, (byte) 255}, buf8.asSlice(0, 4).toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{0, 0, 0, 0}, buf8.asSlice(stride8, 4).toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{0, 0, 0, 0}, buf8.asSlice(stride8 + 4, 4).toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{55, 66, 77, (byte) 128}, buf8.asSlice(stride8 + 8, 4).toArray(ValueLayout.JAVA_BYTE));
+
+            // Wide depths (10, 12, 16): fully opaque drops alpha; opaque prefix + dirty transparent zeroes only alpha == 0.
+            for (int depth : new int[]{10, 12, 16}) {
+                int max = (1 << depth) - 1;
+                long stride16 = 2L * 8 + 2;
+                MemorySegment opaqueBuf = arena.allocate(stride16 * 2, 2);
+                for (int y = 0; y < 2; y++) {
+                    for (int x = 0; x < 2; x++) {
+                        long off = y * stride16 + x * 8L;
+                        opaqueBuf.set(ValueLayout.JAVA_SHORT_UNALIGNED, off, (short) (max / 2));
+                        opaqueBuf.set(ValueLayout.JAVA_SHORT_UNALIGNED, off + 2, (short) (max / 3));
+                        opaqueBuf.set(ValueLayout.JAVA_SHORT_UNALIGNED, off + 4, (short) (max / 4));
+                        opaqueBuf.set(ValueLayout.JAVA_SHORT_UNALIGNED, off + 6, (short) max);
+                    }
+                }
+                PixelImage opaqueImg = new PixelImage(2, 2, depth, 1, 1, 1, 13, true, stride16, opaqueBuf, MemorySegment.NULL);
+                assertFalse(Alpha.normalize(opaqueImg).hasAlpha(), "depth " + depth);
+
+                // Mark pixel (1, 1) transparent with non-zero RGB and pixel (0, 1) semi-transparent.
+                opaqueBuf.set(ValueLayout.JAVA_SHORT_UNALIGNED, stride16 + 6, (short) (max - 1));
+                opaqueBuf.set(ValueLayout.JAVA_SHORT_UNALIGNED, stride16 + 8 + 6, (short) 0);
+                PixelImage mixed = Alpha.normalize(opaqueImg);
+                assertTrue(mixed.hasAlpha(), "depth " + depth);
+                assertEquals((short) (max / 2), opaqueBuf.get(ValueLayout.JAVA_SHORT_UNALIGNED, stride16));
+                assertEquals(0L, opaqueBuf.get(ValueLayout.JAVA_LONG_UNALIGNED, stride16 + 8));
+            }
+        }
+    }
+
+    @Test
+    void detectsAllBinarySignaturesAndParsesLittleAndBigEndianWebpExif() {
+        assertEquals(ImageFormat.TIFF, ImageFormat.detect(new byte[]{73, 73, 42, 0}));
+        assertEquals(ImageFormat.TIFF, ImageFormat.detect(new byte[]{77, 77, 0, 42}));
+        assertEquals(ImageFormat.TIFF, ImageFormat.detect(new byte[]{73, 73, 43, 0}));
+        assertEquals(ImageFormat.TIFF, ImageFormat.detect(new byte[]{77, 77, 0, 43}));
+        assertEquals(ImageFormat.JPEG_XL, ImageFormat.detect(new byte[]{(byte) 0xff, 0x0a}));
+        assertEquals(ImageFormat.JPEG_XL, ImageFormat.detect(new byte[]{0, 0, 0, 12, 74, 88, 76, 32, 13, 10, (byte) 135, 10}));
+        assertEquals(ImageFormat.JPEG_2000, ImageFormat.detect(new byte[]{0, 0, 0, 12, 106, 80, 32, 32, 13, 10, (byte) 135, 10}));
+        assertEquals(ImageFormat.JPEG_2000, ImageFormat.detect(new byte[]{(byte) 0xff, 0x4f, (byte) 0xff, 0x51}));
+        assertEquals(ImageFormat.EXR, ImageFormat.detect(new byte[]{0x76, 0x2f, 0x31, 1}));
+
+        for (boolean littleEndian : new boolean[]{true, false}) {
+            for (boolean withPrefix : new boolean[]{false, true}) {
+                for (int type : new int[]{3, 4}) {
+                    byte[] tiff = new byte[22];
+                    ByteBuffer buf = ByteBuffer.wrap(tiff).order(littleEndian ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
+                    tiff[0] = (byte) (littleEndian ? 'I' : 'M');
+                    tiff[1] = tiff[0];
+                    buf.putShort(2, (short) 42);
+                    buf.putInt(4, 8);
+                    buf.putShort(8, (short) 1);
+                    buf.putShort(10, (short) 0x112);
+                    buf.putShort(12, (short) type);
+                    buf.putInt(14, 1);
+                    if (type == 3) buf.putShort(18, (short) 6);
+                    else buf.putInt(18, 6);
+
+                    var exifPayload = new ByteArrayOutputStream();
+                    if (withPrefix) exifPayload.writeBytes(new byte[]{'E', 'x', 'i', 'f', 0, 0});
+                    exifPayload.writeBytes(tiff);
+                    // Add one trailing byte to exercise odd-length RIFF chunk padding.
+                    exifPayload.write(0);
+                    byte[] chunk = exifPayload.toByteArray();
+
+                    var webp = new ByteArrayOutputStream();
+                    webp.writeBytes(new byte[]{'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P'});
+                    webp.writeBytes(new byte[]{'E', 'X', 'I', 'F'});
+                    webp.writeBytes(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(chunk.length).array());
+                    webp.writeBytes(chunk);
+                    if ((chunk.length & 1) != 0) webp.write(0);
+
+                    Metadata meta = Metadata.read(webp.toByteArray(), ImageFormat.WEBP, DecodeLimits.DEFAULT);
+                    assertEquals(6, meta.orientation(), "le=" + littleEndian + " prefix=" + withPrefix + " type=" + type);
+                }
+            }
+        }
     }
 }

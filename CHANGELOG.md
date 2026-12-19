@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+
+* Cache synthesized CICP ICC profiles, hoist background blending, and add fast paths in the JPEGli native bridge; normalize alpha in one pass during native resize and move ImageMagick colour conversion outside the global MagickCore mutex.
+* Read `convert(Path)` inputs directly into off-heap native memory via `FileChannel`, eliminate format-detection and metadata allocations, and tighten native FFM cleanup.
+* Update libjpeg-turbo to 3.2.2 and ImageMagick to 7.1.2-38.
+
 ## 0.10.1
 
 * Enforce `DecodeLimits.maxMetadataBytes` on JPEG EXIF payloads, including the six-byte identifier.

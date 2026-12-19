@@ -2,32 +2,18 @@
 #include <turbojpeg.h>
 #include "color.h"
 API const char *glimt_version(void) { return "libjpeg-turbo " GLIMT_SOURCE_VERSION; }
-static int adobe_marker(const uint8_t *data, size_t size) {
+static int has_marker(const uint8_t *data, size_t size, unsigned target, const char *prefix, size_t prefix_len) {
     size_t pos = 2;
     while (pos + 4 <= size && data[pos] == 255) {
         while (pos < size && data[pos] == 255) pos++;
         if (pos >= size) break;
         unsigned marker = data[pos++];
         if (marker == 0xda || marker == 0xd9) break;
+        if (marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
         if (pos + 2 > size) break;
         size_t length = ((size_t)data[pos] << 8) | data[pos + 1];
         if (length < 2 || length > size - pos) break;
-        if (marker == 0xee && length >= 7 && !memcmp(data + pos + 2, "Adobe", 5)) return 1;
-        pos += length;
-    }
-    return 0;
-}
-static int icc_marker(const uint8_t *data, size_t size) {
-    size_t pos = 2;
-    while (pos + 4 <= size && data[pos] == 255) {
-        while (pos < size && data[pos] == 255) pos++;
-        if (pos >= size) break;
-        unsigned marker = data[pos++];
-        if (marker == 0xda || marker == 0xd9) break;
-        if (pos + 2 > size) break;
-        size_t length = ((size_t)data[pos] << 8) | data[pos + 1];
-        if (length < 2 || length > size - pos) break;
-        if (marker == 0xe2 && length >= 14 && !memcmp(data + pos + 2, "ICC_PROFILE\0", 12)) return 1;
+        if (marker == target && length >= 2 + prefix_len && !memcmp(data + pos + 2, prefix, prefix_len)) return 1;
         pos += length;
     }
     return 0;
@@ -81,7 +67,7 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     if ((failed = glimt_allocate(out, limits)) != 0) goto done;
     int profile_status = tj3GetICCProfile(decoder, NULL, &profile_size);
     // TurboJPEG 3.2.2 reports a missing profile as fatal even for an untagged JPEG.
-    if (profile_size > limits->max_metadata_bytes || (profile_status && (profile_size || icc_marker(data, (size_t)size)))) {
+    if (profile_size > limits->max_metadata_bytes || (profile_status && (profile_size || has_marker(data, (size_t)size, 0xe2, "ICC_PROFILE\0", 12)))) {
         failed = glimt_fail(out, "Invalid or oversized JPEG colour profile"); goto done;
     }
     if (profile_size && tj3GetICCProfile(decoder, &profile, &profile_size)) { failed = glimt_fail(out, "Cannot read JPEG profile"); goto done; }
@@ -95,7 +81,7 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     if (status) { failed = glimt_fail(out, tj3GetErrorStr(decoder)); goto done; }
     if (cmyk) {
         const uint64_t count = (uint64_t)out->width * out->height;
-        const int inverted = adobe_marker(data, (size_t)size);
+        const int inverted = has_marker(data, (size_t)size, 0xee, "Adobe", 5);
         if (inverted) for (uint64_t i = 0; i < out->size; i++) out->pixels[i] = 255 - out->pixels[i];
         if (profile_size) {
             cmsHPROFILE source = cmsOpenProfileFromMem(profile, (cmsUInt32Number)profile_size);
@@ -106,6 +92,7 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
             if (source) cmsCloseProfile(source);
             if (destination) cmsCloseProfile(destination);
             if (failed) goto done;
+            for (uint64_t i = 0; i < count; i++) out->pixels[i * 4 + 3] = 255;
         } else {
             for (uint64_t i = 0; i < count; i++) {
                 uint8_t *p = out->pixels + i * 4;
@@ -113,9 +100,9 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
                 p[0] = (uint8_t)(((255 - p[0]) * k + 127) / 255);
                 p[1] = (uint8_t)(((255 - p[1]) * k + 127) / 255);
                 p[2] = (uint8_t)(((255 - p[2]) * k + 127) / 255);
+                p[3] = 255;
             }
         }
-        for (uint64_t i = 0; i < count; i++) out->pixels[i * 4 + 3] = 255;
     } else if (profile_size) failed = glimt_color(out, profile, profile_size, limits);
 done:
     if (profile) tj3Free(profile);

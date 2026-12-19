@@ -72,16 +72,16 @@ public final class NativeCodec {
         if (abiVersion >= 3) {
             settings.set(JAVA_INT, 40, target.width()); settings.set(JAVA_INT, 44, target.height());
         }
+        MemorySegment pixels = MemorySegment.NULL, icc = MemorySegment.NULL;
+        boolean pixelsOwned = false, iccOwned = false;
         try {
             int status = (int) decode.invokeExact(input, input.byteSize(), settings, result);
+            pixels = result.get(ADDRESS, 56);
+            icc = result.get(ADDRESS, 64);
             if (status != 0) {
                 String message = result.asSlice(72, 256).getString(0);
                 throw new ImageException(reasonFor(status, message), message);
             }
-        } catch (Throwable error) { throw failure(error); }
-        MemorySegment pixels = result.get(ADDRESS, 56), icc = result.get(ADDRESS, 64);
-        boolean pixelsOwned = false, iccOwned = false;
-        try {
             int width = result.get(JAVA_INT, 0), height = result.get(JAVA_INT, 4), depth = result.get(JAVA_INT, 8);
             limits.checkDimensions(width, height, depth > 8 ? 8 : 4);
             long size = result.get(JAVA_LONG, 40), iccSize = result.get(JAVA_LONG, 48);
@@ -97,7 +97,8 @@ public final class NativeCodec {
                 result.get(JAVA_LONG, 32), depth);
             return new PixelImage(width, height, depth, result.get(JAVA_INT, 12), result.get(JAVA_INT, 16),
                 result.get(JAVA_INT, 20), result.get(JAVA_INT, 24), hasAlpha, result.get(JAVA_LONG, 32), managedPixels, managedIcc);
-        } finally {
+        } catch (Throwable error) { throw failure(error); }
+        finally {
             if (!pixelsOwned && pixels.address() != 0) free(pixels);
             if (!iccOwned && icc.address() != 0) free(icc);
         }
@@ -152,11 +153,12 @@ public final class NativeCodec {
                 throw new ImageException(reasonFor(status, message), message);
             }
             long size = result.get(JAVA_LONG, 40);
-            if (size < 1 || size > maxOutputBytes) {
+            MemorySegment buffer = result.get(ADDRESS, 56);
+            if (size < 1 || size > maxOutputBytes || buffer.address() == 0) {
                 throw new ImageException(size > maxOutputBytes ? ImageException.Reason.OUTPUT_LIMIT_EXCEEDED : ImageException.Reason.CODEC_FAILURE,
                     "Invalid encoded " + format + " buffer size");
             }
-            return result.get(ADDRESS, 56).reinterpret(size).toArray(JAVA_BYTE);
+            return buffer.reinterpret(size).toArray(JAVA_BYTE);
         } catch (Throwable error) { throw failure(error); }
         finally { MemorySegment buffer = result.get(ADDRESS, 56); if (buffer.address() != 0) free(buffer); }
     }

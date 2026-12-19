@@ -3,7 +3,7 @@ package no.beint.glimt;
 import java.util.Objects;
 
 /**
- * Aspect-preserving resize constraints, applied after orientation and before AVIF encoding.
+ * Aspect-preserving resize constraints, applied after orientation and before encoding.
  * Images already inside the bounds are left untouched unless enlargement is enabled.
  *
  * @param maxWidth maximum oriented output width

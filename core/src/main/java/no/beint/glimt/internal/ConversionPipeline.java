@@ -1,6 +1,7 @@
 package no.beint.glimt.internal;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.EnumMap;
 import java.util.Map;
@@ -79,8 +80,9 @@ public final class ConversionPipeline {
         try (Arena arena = Arena.ofConfined()) {
             Dimensions planned = plannedDimensions(metadata);
             DecodeTarget target = decodeTarget(planned, metadata.orientation());
-            PixelImage pixels = decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, input), format,
-                limits, framePolicy, target, arena);
+            MemorySegment encoded = NativeMemory.allocateUninitialized(arena, input.length);
+            MemorySegment.copy(input, 0, encoded, ValueLayout.JAVA_BYTE, 0, input.length);
+            PixelImage pixels = decoder.decode(encoded, format, limits, framePolicy, target, arena);
             limits.checkDimensions(pixels.width(), pixels.height(), pixels.depth() > 8 ? 8 : 4);
             int frames = Math.max(pixels.frames(), metadata.frames());
             if (frames > limits.maxFrames()) {

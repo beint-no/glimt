@@ -1,7 +1,5 @@
 package no.beint.glimt.internal;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import no.beint.glimt.*;
 
 /**
@@ -26,8 +24,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
                     if (length - 2 > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
                     int parsed = exif(input, pos + 8, length - 8);
                     if (parsed != 0 && orientation == 1) orientation = parsed;
-                }
-                if (isStartOfFrame(marker)) {
+                } else if (isStartOfFrame(marker)) {
                     if (length < 8) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid JPEG frame header");
                     int frameHeight = (input[pos + 3] & 255) * 256 + (input[pos + 4] & 255);
                     int frameWidth = (input[pos + 5] & 255) * 256 + (input[pos + 6] & 255);
@@ -47,8 +44,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
                     if (size > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
                     int parsed = exif(input, pos + 8, (int) size);
                     if (parsed != 0 && orientation == 1) orientation = parsed;
-                }
-                if (Formats.text(input, pos + 4, "acTL")) {
+                } else if (Formats.text(input, pos + 4, "acTL")) {
                     if (size != 8) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid APNG animation control");
                     long count = Formats.unsignedInt(input, pos + 8);
                     if (count < 1) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid APNG frame count");
@@ -60,7 +56,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
         } else if (format == ImageFormat.WEBP) {
             int pos = 12;
             while (pos + 8 <= input.length) {
-                long size = Integer.toUnsignedLong(ByteBuffer.wrap(input, pos + 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt());
+                long size = unsignedIntLE(input, pos + 4);
                 if (size > input.length - pos - 8) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Truncated WebP chunk");
                 if (Formats.text(input, pos, "EXIF")) {
                     if (size > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
@@ -80,26 +76,43 @@ public record Metadata(int orientation, int frames, int width, int height) {
     }
     private static int exif(byte[] bytes, int start, int size) {
         if (size < 8 || start < 0 || size > bytes.length - start) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Truncated EXIF header");
-        ByteBuffer data = ByteBuffer.wrap(bytes, start, size).slice();
-        if (data.get(0) == 'I' && data.get(1) == 'I') data.order(ByteOrder.LITTLE_ENDIAN);
-        else if (data.get(0) == 'M' && data.get(1) == 'M') data.order(ByteOrder.BIG_ENDIAN);
+        boolean littleEndian;
+        if (bytes[start] == 'I' && bytes[start + 1] == 'I') littleEndian = true;
+        else if (bytes[start] == 'M' && bytes[start + 1] == 'M') littleEndian = false;
         else throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid EXIF byte order");
-        if (data.getShort(2) != 42) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid EXIF header");
-        long offset = Integer.toUnsignedLong(data.getInt(4));
+        if (unsignedShort(bytes, start + 2, littleEndian) != 42) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid EXIF header");
+        long offset = Integer.toUnsignedLong(signedInt(bytes, start + 4, littleEndian));
         if (offset < 8 || offset > size - 2L) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid EXIF directory offset");
-        int count = Short.toUnsignedInt(data.getShort((int) offset));
+        int dirStart = start + (int) offset;
+        int count = unsignedShort(bytes, dirStart, littleEndian);
         if (offset + 2L + 12L * count > size) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Truncated EXIF directory");
         for (int i = 0; i < count; i++) {
-            int field = (int) offset + 2 + i * 12;
-            if (Short.toUnsignedInt(data.getShort(field)) == 0x112) {
+            int field = dirStart + 2 + i * 12;
+            if (unsignedShort(bytes, field, littleEndian) == 0x112) {
                 // Cameras and scanners write 0 or a LONG here. Browsers and libjpeg show such files
                 // unrotated, so a malformed tag means no rotation rather than an unreadable image.
-                int type = data.getShort(field + 2);
-                if (data.getInt(field + 4) != 1 || (type != 3 && type != 4)) return 1;
-                int value = type == 3 ? Short.toUnsignedInt(data.getShort(field + 8)) : data.getInt(field + 8);
+                int type = unsignedShort(bytes, field + 2, littleEndian);
+                if (signedInt(bytes, field + 4, littleEndian) != 1 || (type != 3 && type != 4)) return 1;
+                int value = type == 3 ? unsignedShort(bytes, field + 8, littleEndian) : signedInt(bytes, field + 8, littleEndian);
                 return value >= 1 && value <= 8 ? value : 1;
             }
         }
         return 0;
+    }
+    private static long unsignedIntLE(byte[] data, int offset) {
+        return (data[offset] & 255L) | ((data[offset + 1] & 255L) << 8) |
+            ((data[offset + 2] & 255L) << 16) | ((data[offset + 3] & 255L) << 24);
+    }
+    private static int unsignedShort(byte[] data, int offset, boolean littleEndian) {
+        return littleEndian
+            ? (data[offset] & 255) | ((data[offset + 1] & 255) << 8)
+            : ((data[offset] & 255) << 8) | (data[offset + 1] & 255);
+    }
+    private static int signedInt(byte[] data, int offset, boolean littleEndian) {
+        return littleEndian
+            ? (data[offset] & 255) | ((data[offset + 1] & 255) << 8) |
+                ((data[offset + 2] & 255) << 16) | ((data[offset + 3] & 255) << 24)
+            : ((data[offset] & 255) << 24) | ((data[offset + 1] & 255) << 16) |
+                ((data[offset + 2] & 255) << 8) | (data[offset + 3] & 255);
     }
 }

@@ -1,25 +1,39 @@
 package no.beint.glimt.internal;
 
+import java.util.Arrays;
 import no.beint.glimt.ImageFormat;
 
 /** @hidden */
 public final class Formats {
+    private static final byte[] JPEG_MAGIC = {(byte) 0xff, (byte) 0xd8, (byte) 0xff};
+    private static final byte[] PNG_MAGIC = {(byte) 137, 80, 78, 71, 13, 10, 26, 10};
+    private static final byte[] TIFF_LE_MAGIC = {73, 73, 42, 0};
+    private static final byte[] TIFF_BE_MAGIC = {77, 77, 0, 42};
+    private static final byte[] BIGTIFF_LE_MAGIC = {73, 73, 43, 0};
+    private static final byte[] BIGTIFF_BE_MAGIC = {77, 77, 0, 43};
+    private static final byte[] JXL_CODESTREAM_MAGIC = {(byte) 0xff, 0x0a};
+    private static final byte[] JXL_CONTAINER_MAGIC = {0, 0, 0, 12, 74, 88, 76, 32, 13, 10, (byte) 135, 10};
+    private static final byte[] JP2_CONTAINER_MAGIC = {0, 0, 0, 12, 106, 80, 32, 32, 13, 10, (byte) 135, 10};
+    private static final byte[] JP2_CODESTREAM_MAGIC = {(byte) 0xff, 0x4f, (byte) 0xff, 0x51};
+    private static final byte[] ICO_MAGIC = {0, 0, 1, 0};
+    private static final byte[] EXR_MAGIC = {0x76, 0x2f, 0x31, 1};
+
     private Formats() {}
     public static ImageFormat detect(byte[] data) {
-        if (matches(data, 0, 0xff, 0xd8, 0xff)) return ImageFormat.JPEG;
-        if (matches(data, 0, 137, 80, 78, 71, 13, 10, 26, 10)) return ImageFormat.PNG;
+        if (matches(data, JPEG_MAGIC)) return ImageFormat.JPEG;
+        if (matches(data, PNG_MAGIC)) return ImageFormat.PNG;
         if (text(data, 0, "RIFF") && text(data, 8, "WEBP")) return ImageFormat.WEBP;
         if (text(data, 0, "GIF87a") || text(data, 0, "GIF89a")) return ImageFormat.GIF;
         if (text(data, 0, "BM")) return ImageFormat.BMP;
-        if (matches(data, 0, 73, 73, 42, 0) || matches(data, 0, 77, 77, 0, 42) ||
-            matches(data, 0, 73, 73, 43, 0) || matches(data, 0, 77, 77, 0, 43)) return ImageFormat.TIFF;
-        if (matches(data, 0, 0xff, 0x0a) || matches(data, 0, 0, 0, 0, 12, 74, 88, 76, 32, 13, 10, 135, 10)) return ImageFormat.JPEG_XL;
-        if (matches(data, 0, 0, 0, 0, 12, 106, 80, 32, 32, 13, 10, 135, 10) || matches(data, 0, 0xff, 0x4f, 0xff, 0x51)) return ImageFormat.JPEG_2000;
-        if (matches(data, 0, 0, 0, 1, 0)) return ImageFormat.ICO;
+        if (matches(data, TIFF_LE_MAGIC) || matches(data, TIFF_BE_MAGIC) ||
+            matches(data, BIGTIFF_LE_MAGIC) || matches(data, BIGTIFF_BE_MAGIC)) return ImageFormat.TIFF;
+        if (matches(data, JXL_CODESTREAM_MAGIC) || matches(data, JXL_CONTAINER_MAGIC)) return ImageFormat.JPEG_XL;
+        if (matches(data, JP2_CONTAINER_MAGIC) || matches(data, JP2_CODESTREAM_MAGIC)) return ImageFormat.JPEG_2000;
+        if (matches(data, ICO_MAGIC)) return ImageFormat.ICO;
         if (text(data, 0, "8BPS")) return ImageFormat.PSD;
         if (data.length > 2 && data[0] == 'P' && data[1] >= '1' && data[1] <= '7' && Character.isWhitespace(data[2])) return ImageFormat.PNM;
         if (text(data, 0, "#?RADIANCE") || text(data, 0, "#?RGBE")) return ImageFormat.HDR;
-        if (matches(data, 0, 0x76, 0x2f, 0x31, 1)) return ImageFormat.EXR;
+        if (matches(data, EXR_MAGIC)) return ImageFormat.EXR;
         if (text(data, data.length - 18, "TRUEVISION-XFILE.\0")) return ImageFormat.TGA;
         int cursor = 0;
         while (cursor + 16 <= data.length && cursor < 1_048_576) {
@@ -75,10 +89,8 @@ public final class Formats {
         for (int i = 0; i < length; i++) if ((data[offset + i] & 255) != value.charAt(i)) return false;
         return true;
     }
-    private static boolean matches(byte[] data, int offset, int... bytes) {
-        if (offset < 0 || offset > data.length - bytes.length) return false;
-        for (int i = 0; i < bytes.length; i++) if ((data[offset + i] & 255) != bytes[i]) return false;
-        return true;
+    private static boolean matches(byte[] data, byte[] magic) {
+        return data.length >= magic.length && Arrays.equals(data, 0, magic.length, magic, 0, magic.length);
     }
     public static long unsignedInt(byte[] data, int offset) {
         return ((long)(data[offset] & 255) << 24) | ((long)(data[offset + 1] & 255) << 16) |

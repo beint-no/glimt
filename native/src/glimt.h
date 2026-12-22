@@ -5,11 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <limits.h>
-#if defined(_WIN32)
-#define API __declspec(dllexport)
-#else
 #define API __attribute__((visibility("default")))
-#endif
 
 /* ABI 3: fixed-width fields; all supported platforms are little-endian 64-bit. */
 typedef struct {

@@ -110,14 +110,12 @@ static int glimt_build_cicp_icc(int slot, glimt_cached_icc *entry) {
     cmsFreeToneCurve(curve);
     if (!profile) return 0;
 
-    if (description) {
-        cmsMLU *mlu = cmsMLUalloc(NULL, 1);
-        if (mlu) {
-            if (cmsMLUsetASCII(mlu, "en", "US", description)) {
-                cmsWriteTag(profile, cmsSigProfileDescriptionTag, mlu);
-            }
-            cmsMLUfree(mlu);
+    cmsMLU *mlu = cmsMLUalloc(NULL, 1);
+    if (mlu) {
+        if (cmsMLUsetASCII(mlu, "en", "US", description)) {
+            cmsWriteTag(profile, cmsSigProfileDescriptionTag, mlu);
         }
+        cmsMLUfree(mlu);
     }
 
     cmsUInt32Number length = 0;

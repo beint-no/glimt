@@ -257,9 +257,6 @@ subprojects {
                 into("no/beint/glimt/natives/$codec/$platform")
             }
         }
-        tasks.named<Jar>("jar") {
-            manifest.attributes["Automatic-Module-Name"] = moduleName
-        }
     }
     if (name != "tests" && name != "benchmarks") {
         apply(plugin = "com.vanniktech.maven.publish")

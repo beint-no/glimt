@@ -16,11 +16,11 @@ with glibc, use these Gradle Kotlin DSL dependencies.
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:avif:0.10.2") {
+    implementation("no.beint.glimt:avif:0.10.3") {
         capabilities { requireCapability("no.beint.glimt:avif-platform-linux-x64-glibc") }
     }
     for (module in listOf("jpeg", "png", "resize")) {
-        runtimeOnly("no.beint.glimt:$module:0.10.2") {
+        runtimeOnly("no.beint.glimt:$module:0.10.3") {
             capabilities { requireCapability("no.beint.glimt:$module-platform-linux-x64-glibc") }
         }
     }
@@ -28,7 +28,7 @@ dependencies {
 ```
 
 For a single application that runs on every supported platform, use
-`implementation("no.beint.glimt:all:0.10.2")` with the capability
+`implementation("no.beint.glimt:all:0.10.3")` with the capability
 `no.beint.glimt:all-platform-portable`.
 
 ## Launch and packaging

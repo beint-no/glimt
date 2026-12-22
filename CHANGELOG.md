@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3
+
+* `convert(Path)` reads named pipes and devices as streams again. 0.10.2 lost their first byte and then blocked.
+* The two async converters share one bounded executor implementation; their public API is unchanged.
+* Native JARs no longer carry a redundant `Automatic-Module-Name` manifest entry next to their module descriptor.
+
 ## 0.10.2
 
 * Cache synthesized CICP ICC profiles, hoist background blending, and add fast paths in the JPEGli native bridge; normalize alpha in one pass during native resize and move ImageMagick colour conversion outside the global MagickCore mutex.

@@ -87,19 +87,15 @@ public final class ConversionPipeline {
     public <T> T convert(Path input, Encoder<T> encoder) throws IOException {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(encoder, "encoder");
+        // Pipes and devices can only be read once, so their size cannot be probed first.
+        if (!Files.isRegularFile(input)) return convertViaStream(input, encoder);
         try (FileChannel channel = FileChannel.open(input, StandardOpenOption.READ)) {
             long size = channel.size();
             if (size > limits.maxInputBytes()) {
                 throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Input exceeds configured byte limit or is empty");
             }
-            if (size == 0) {
-                // Regular empty files fail immediately; special files that report size 0 fall back to stream reading.
-                ByteBuffer probe = ByteBuffer.allocate(1);
-                if (channel.read(probe) <= 0) {
-                    throw new ImageException(ImageException.Reason.INVALID_INPUT, "Input exceeds configured byte limit or is empty");
-                }
-                return convertViaStream(input, encoder);
-            }
+            // Files under /proc report size 0 but still have content.
+            if (size == 0) return convertViaStream(input, encoder);
             try (Arena arena = Arena.ofConfined()) {
                 MemorySegment encoded = NativeMemory.allocateUninitialized(arena, size);
                 ByteBuffer buffer = encoded.asByteBuffer();

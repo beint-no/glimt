@@ -150,11 +150,6 @@ def notices(codec, names):
         for item in files: shutil.copy2(item, target / (name + '-' + str(item.relative_to(src)).replace('/', '_')))
     if args.platform.startswith('linux'):
         for item in (ROOT / 'licenses').iterdir(): shutil.copy2(item, target / ('gcc-' + item.name))
-    if codec == 'avif':
-        for dependency in ('aom', 'dav1d', 'libyuv'):
-            for item in (BUILD / 'avif').rglob('*'):
-                if item.is_file() and item.name in ('LICENSE', 'COPYING', 'PATENTS') and dependency in str(item):
-                    shutil.copy2(item, target / (dependency + '-' + item.name))
     revision = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True, capture_output=True)
     (DIST / codec / 'build-info.json').write_text(json.dumps({
         'platform': args.platform, 'sources': {name: LOCK[name] for name in names},

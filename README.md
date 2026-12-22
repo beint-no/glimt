@@ -15,7 +15,7 @@ glibc or a portable build, [select a platform](docs/deployment.md).
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:all:0.10.2")
+    implementation("no.beint.glimt:all:0.10.3")
 }
 ```
 

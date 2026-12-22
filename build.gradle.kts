@@ -43,7 +43,7 @@ abstract class VerifyPlatformVariants : DefaultTask() {
 }
 
 plugins { id("com.vanniktech.maven.publish") version "0.37.0" apply false }
-allprojects { group = "no.beint.glimt"; version = "0.10.2" }
+allprojects { group = "no.beint.glimt"; version = "0.10.3" }
 tasks.register("printReleaseVersion") { val value = version.toString(); doLast { println(value) } }
 val verifyDocumentation = tasks.register<Exec>("verifyDocumentation") {
     description = "Checks documentation links and consumer coordinates against the release version."
@@ -67,6 +67,9 @@ val buildPlatform = providers.gradleProperty("glimt.platform").orElse(provider {
 }).get()
 check(buildPlatform in platforms) { "Unsupported Glimt build platform: $buildPlatform" }
 extra["glimtPlatform"] = buildPlatform
+fun variantName(platform: String) = platform.split('-').mapIndexed { index, word ->
+    if (index == 0) word else word.replaceFirstChar(Char::uppercase)
+}.joinToString("")
 val nativeSources = mapOf(
     "avif" to listOf("avif", "aom", "dav1d", "yuv", "lcms"),
     "jpeg" to listOf("jpeg", "lcms"), "png" to listOf("png", "zlib", "lcms"),
@@ -143,9 +146,7 @@ subprojects {
             }
         }
         for (platform in selectablePlatforms) {
-            val variant = platform.split('-').mapIndexed { index, word ->
-                if (index == 0) word else word.replaceFirstChar(Char::uppercase)
-            }.joinToString("")
+            val variant = variantName(platform)
             val apiDependencies = configurations.create("${variant}ApiDependencies") {
                 isCanBeConsumed = false
                 isCanBeResolved = false
@@ -184,9 +185,7 @@ subprojects {
             }
         }
         for (platform in selectablePlatforms) {
-            val variant = platform.split('-').mapIndexed { index, word ->
-                if (index == 0) word else word.replaceFirstChar(Char::uppercase)
-            }.joinToString("")
+            val variant = variantName(platform)
             val dependencyBucket = configurations.create("${variant}Dependencies") {
                 isCanBeConsumed = false
                 isCanBeResolved = false
@@ -258,9 +257,6 @@ subprojects {
                 into("no/beint/glimt/natives/$codec/$platform")
             }
         }
-        tasks.named<Jar>("jar") {
-            manifest.attributes["Automatic-Module-Name"] = moduleName
-        }
     }
     if (name != "tests" && name != "benchmarks") {
         apply(plugin = "com.vanniktech.maven.publish")
@@ -268,9 +264,7 @@ subprojects {
             extensions.configure<PublishingExtension> {
                 publications.withType<MavenPublication>().configureEach {
                     for (variant in listOf("apiElements", "runtimeElements") + selectablePlatforms.flatMap { platform ->
-                        val name = platform.split('-').mapIndexed { index, word ->
-                            if (index == 0) word else word.replaceFirstChar(Char::uppercase)
-                        }.joinToString("")
+                        val name = variantName(platform)
                         listOf("${name}ApiElements", "${name}RuntimeElements")
                     }) {
                         suppressPomMetadataWarningsFor(variant)

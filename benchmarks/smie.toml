@@ -1,0 +1,30 @@
+main = "org.openjdk.jmh.Main"
+deps = [":all", "org.openjdk.jmh:jmh-core:1.37"]
+runtime_only = [
+  ":avif-macos-arm64",
+  ":avif-linux-x64-glibc",
+  ":jpeg-macos-arm64",
+  ":jpeg-linux-x64-glibc",
+  ":jpegli-macos-arm64",
+  ":jpegli-linux-x64-glibc",
+  ":png-macos-arm64",
+  ":png-linux-x64-glibc",
+  ":webp-macos-arm64",
+  ":webp-linux-x64-glibc",
+  ":heic-macos-arm64",
+  ":heic-linux-x64-glibc",
+  ":jxl-macos-arm64",
+  ":jxl-linux-x64-glibc",
+  ":extra-macos-arm64",
+  ":extra-linux-x64-glibc",
+  ":resize-macos-arm64",
+  ":resize-linux-x64-glibc",
+]
+annotation_processors = ["org.openjdk.jmh:jmh-generator-annprocess:1.37"]
+
+[resource_paths]
+"../tests/src/test/resources/corpus/dog_exif_extended_xmp_icc.jpg" = "corpus/dog_exif_extended_xmp_icc.jpg"
+
+[dev]
+working_dir = "$ROOT"
+jvm_args = ["--enable-native-access=ALL-UNNAMED", "--illegal-native-access=deny", "-Xms1g", "-Xmx1g"]

@@ -1,5 +1,5 @@
-.gradle/
-**/build/
+/build/
+.smie/
 native/.work/
 native/dist/
 .idea/

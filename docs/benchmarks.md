@@ -23,16 +23,15 @@ had a large effect on file size. Recheck both on your own images.
 ## Timing and allocation
 
 After [building the native codecs](native-build.md), run the JMH smoke test
-or collect measurements. The full run writes `benchmarks/build/jmh-results.json`.
-Save each run before starting the next one.
+or collect measurements. Give each full run its own result file.
 
 ```sh
-./gradlew :benchmarks:benchmarkSmoke
-./gradlew :benchmarks:jmh
+smie run benchmarks -- -wi 0 -i 1 -r 20ms -f 0
+smie run benchmarks -- -rf json -rff candidate.json
 uv run --script tools/compare-benchmarks.py baseline.json candidate.json
 ```
 
 Positive changes indicate improvement for both latency and throughput.
 To profile Java allocation for a single conversion benchmark, run
-`./gradlew :benchmarks:jmh --args='RealImageConversionBenchmark.mobile1600 -prof gc'`.
+`smie run benchmarks -- RealImageConversionBenchmark.mobile1600 -prof gc`.
 Measure native memory separately.

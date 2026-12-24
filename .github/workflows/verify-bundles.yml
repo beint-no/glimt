@@ -40,9 +40,8 @@ jobs:
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
+      - name: Install Smie
+        run: scripts/install-smie.sh
         if: matrix.platform != 'linux-x64-musl'
       - name: Verify glibc detection with a second libc installed
         if: matrix.platform == 'linux-x64-glibc'
@@ -79,7 +78,8 @@ jobs:
       - name: Test current Java code against release binaries
         if: matrix.platform != 'linux-x64-musl'
         run: |
-          ./gradlew build -Pglimt.platform='${{ matrix.platform }}'
+          python3 tools/placeholder-bundles.py
+          smie check --locked
           python3 tools/runtime-smoke.py --platform '${{ matrix.platform }}'
       - name: Test clean Ubuntu 26.04 glibc container
         if: matrix.platform == 'linux-x64-glibc'
@@ -91,4 +91,5 @@ jobs:
         if: always() && matrix.platform != 'linux-x64-musl'
         with:
           name: final-test-results-${{ matrix.platform }}
-          path: tests/build/reports/tests
+          path: .smie/test-reports
+          include-hidden-files: true

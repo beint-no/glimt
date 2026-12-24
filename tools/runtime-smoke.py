@@ -19,12 +19,11 @@ if target.exists(): shutil.rmtree(target)
 (target / 'lib').mkdir(parents=True)
 modules = ['core', 'avif', 'jpeg', 'jpegli', 'png', 'webp', 'heic', 'resize']
 for module in modules:
-    folders = [ROOT / module / 'build/libs']
-    if module != 'core': folders.append(ROOT / 'natives' / f'{module}-{args.platform}' / 'build/libs')
-    for folder in folders:
-        jars = [p for p in folder.glob('*.jar') if not p.name.endswith(('-javadoc.jar', '-sources.jar'))]
-        if len(jars) != 1: raise RuntimeError('Build module first: ' + str(folder))
-        shutil.copy2(jars[0], target / 'lib')
+    names = [module] if module == 'core' else [module, f'{module}-{args.platform}']
+    for name in names:
+        jar = ROOT / '.smie/out' / (name + '.jar')
+        if not jar.is_file(): raise RuntimeError('Run smie build first: ' + str(jar))
+        shutil.copy2(jar, target / 'lib')
 subprocess.run(['javac', '--release', '27', '--module-path', str(target / 'lib'), '-d', str(target / 'classes'),
                 *map(str, (ROOT / 'tools/smoke-src').rglob('*.java'))], check=True)
 subprocess.run(['jar', '--create', '--file', str(target / 'lib/smoke.jar'), '-C', str(target / 'classes'), '.'], check=True)

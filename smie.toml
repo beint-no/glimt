@@ -1,0 +1,142 @@
+[workspace]
+name = "glimt"
+group = "no.beint.glimt"
+version = "0.10.3"
+modules = [
+  "all",
+  "avif",
+  "avif-linux-x64-glibc",
+  "avif-linux-x64-musl",
+  "avif-macos-arm64",
+  "benchmarks",
+  "core",
+  "extra",
+  "extra-linux-x64-glibc",
+  "extra-linux-x64-musl",
+  "extra-macos-arm64",
+  "heic",
+  "heic-linux-x64-glibc",
+  "heic-linux-x64-musl",
+  "heic-macos-arm64",
+  "jdk-imageio",
+  "jpeg",
+  "jpeg-linux-x64-glibc",
+  "jpeg-linux-x64-musl",
+  "jpeg-macos-arm64",
+  "jpegli",
+  "jpegli-linux-x64-glibc",
+  "jpegli-linux-x64-musl",
+  "jpegli-macos-arm64",
+  "jxl",
+  "jxl-linux-x64-glibc",
+  "jxl-linux-x64-musl",
+  "jxl-macos-arm64",
+  "png",
+  "png-linux-x64-glibc",
+  "png-linux-x64-musl",
+  "png-macos-arm64",
+  "resize",
+  "resize-linux-x64-glibc",
+  "resize-linux-x64-musl",
+  "resize-macos-arm64",
+  "tests",
+  "webp",
+  "webp-linux-x64-glibc",
+  "webp-linux-x64-musl",
+  "webp-macos-arm64",
+]
+
+[workspace.module_dirs]
+"avif-macos-arm64" = "natives/avif-macos-arm64"
+"avif-linux-x64-glibc" = "natives/avif-linux-x64-glibc"
+"avif-linux-x64-musl" = "natives/avif-linux-x64-musl"
+"jpeg-macos-arm64" = "natives/jpeg-macos-arm64"
+"jpeg-linux-x64-glibc" = "natives/jpeg-linux-x64-glibc"
+"jpeg-linux-x64-musl" = "natives/jpeg-linux-x64-musl"
+"jpegli-macos-arm64" = "natives/jpegli-macos-arm64"
+"jpegli-linux-x64-glibc" = "natives/jpegli-linux-x64-glibc"
+"jpegli-linux-x64-musl" = "natives/jpegli-linux-x64-musl"
+"png-macos-arm64" = "natives/png-macos-arm64"
+"png-linux-x64-glibc" = "natives/png-linux-x64-glibc"
+"png-linux-x64-musl" = "natives/png-linux-x64-musl"
+"webp-macos-arm64" = "natives/webp-macos-arm64"
+"webp-linux-x64-glibc" = "natives/webp-linux-x64-glibc"
+"webp-linux-x64-musl" = "natives/webp-linux-x64-musl"
+"heic-macos-arm64" = "natives/heic-macos-arm64"
+"heic-linux-x64-glibc" = "natives/heic-linux-x64-glibc"
+"heic-linux-x64-musl" = "natives/heic-linux-x64-musl"
+"jxl-macos-arm64" = "natives/jxl-macos-arm64"
+"jxl-linux-x64-glibc" = "natives/jxl-linux-x64-glibc"
+"jxl-linux-x64-musl" = "natives/jxl-linux-x64-musl"
+"extra-macos-arm64" = "natives/extra-macos-arm64"
+"extra-linux-x64-glibc" = "natives/extra-linux-x64-glibc"
+"extra-linux-x64-musl" = "natives/extra-linux-x64-musl"
+"resize-macos-arm64" = "natives/resize-macos-arm64"
+"resize-linux-x64-glibc" = "natives/resize-linux-x64-glibc"
+"resize-linux-x64-musl" = "natives/resize-linux-x64-musl"
+
+[defaults]
+javac_args = ["-Xlint:all", "-Werror"]
+
+[[checks]]
+name = "documentation"
+kind = "exec"
+args = ["python3.15", "tools/verify-docs.py"]
+
+[[checks]]
+name = "native-build-tools"
+kind = "exec"
+args = ["python3.15", "-m", "unittest", "discover", "-s", "native", "-p", "test_*.py"]
+
+# Does nothing unless this commit has a release tag, which `smie publish` requires.
+[[checks]]
+name = "native-release"
+kind = "exec"
+args = ["python3.15", "tools/verify-release.py", "--if-tagged"]
+
+[publish]
+modules = [
+  "core",
+  "avif",
+  "jpeg",
+  "jpegli",
+  "png",
+  "webp",
+  "heic",
+  "jxl",
+  "extra",
+  "resize",
+  "jdk-imageio",
+  "all",
+  "avif-macos-arm64",
+  "avif-linux-x64-glibc",
+  "avif-linux-x64-musl",
+  "jpeg-macos-arm64",
+  "jpeg-linux-x64-glibc",
+  "jpeg-linux-x64-musl",
+  "jpegli-macos-arm64",
+  "jpegli-linux-x64-glibc",
+  "jpegli-linux-x64-musl",
+  "png-macos-arm64",
+  "png-linux-x64-glibc",
+  "png-linux-x64-musl",
+  "webp-macos-arm64",
+  "webp-linux-x64-glibc",
+  "webp-linux-x64-musl",
+  "heic-macos-arm64",
+  "heic-linux-x64-glibc",
+  "heic-linux-x64-musl",
+  "jxl-macos-arm64",
+  "jxl-linux-x64-glibc",
+  "jxl-linux-x64-musl",
+  "extra-macos-arm64",
+  "extra-linux-x64-glibc",
+  "extra-linux-x64-musl",
+  "resize-macos-arm64",
+  "resize-linux-x64-glibc",
+  "resize-linux-x64-musl",
+]
+name = "Glimt"
+description = "Modular JDK 27 image conversion with bundled native codecs and no third-party Java runtime dependencies."
+developer = "Beint"
+url = "https://github.com/beint-no/glimt"

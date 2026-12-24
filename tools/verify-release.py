@@ -2,7 +2,10 @@
 # /// script
 # requires-python = ">=3.15"
 # ///
-"""All-platform publication gate. Run only after collecting verified CI outputs."""
+"""All-platform publication gate. Run only after collecting verified CI outputs.
+
+With --if-tagged, only for a commit with a release tag. `smie check` runs it that way.
+"""
 import hashlib
 import json
 from pathlib import Path
@@ -12,6 +15,16 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'native'))
 from source_hash import tree_hash
+
+if '--if-tagged' in sys.argv[1:]:
+    try:
+        tags = subprocess.run(['git', 'tag', '--points-at', 'HEAD'], cwd=ROOT, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.split()
+    except FileNotFoundError:  # the containers have neither Git nor the repository
+        tags = []
+    if not any(tag.startswith('v') for tag in tags):
+        print('Not a release')
+        sys.exit()
 
 LOCK = json.loads((ROOT / 'native/sources.json').read_text())
 CODECS = {'avif': ['avif', 'aom', 'dav1d', 'yuv', 'lcms'], 'jpeg': ['jpeg', 'lcms'],

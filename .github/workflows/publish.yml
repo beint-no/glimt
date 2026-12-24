@@ -25,19 +25,8 @@ jobs:
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
-      - name: Check release version
-        run: |
-          version="$(./gradlew -q printReleaseVersion)"
-          tag_version="${GITHUB_REF_NAME#v}"
-          [[ "$tag_version" == "$version" ]] || {
-            echo "Tag version $tag_version does not match Gradle version $version" >&2
-            exit 1
-          }
-          [[ "$version" != *-SNAPSHOT ]] || exit 1
-          echo "Publishing version $version"
+      - name: Install Smie
+        run: scripts/install-smie.sh
       - name: Wait for the Verify run of the tagged commit
         id: verify-run
         env:
@@ -64,9 +53,8 @@ jobs:
         run: python3 tools/collect-native-release.py "${{ steps.verify-run.outputs.run_id }}"
       - name: Build and publish
         env:
-          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_IN_MEMORY_KEY_ID }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-        run: ./gradlew build publishAndReleaseToMavenCentral
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
+        run: smie publish --locked

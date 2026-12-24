@@ -54,9 +54,8 @@ jobs:
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
+      - name: Install Smie
+        run: scripts/install-smie.sh
       - name: Linux build prerequisites
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build nasm pkg-config patchelf patch
@@ -67,7 +66,9 @@ jobs:
       - name: Build native codecs
         run: python native/build.py --platform '${{ matrix.platform }}' --jobs 3
       - name: Verify Java and codecs
-        run: ./gradlew build
+        run: |
+          python tools/placeholder-bundles.py
+          smie bundle --locked
       - name: Verify minimal classpath and JPMS runtime
         run: python tools/runtime-smoke.py --platform '${{ matrix.platform }}'
       - name: Clean Ubuntu 26.04 glibc container
@@ -82,7 +83,8 @@ jobs:
         if: always()
         with:
           name: test-results-${{ matrix.platform }}
-          path: tests/build/reports/tests
+          path: .smie/test-reports
+          include-hidden-files: true
   musl:
     if: inputs.native_run == ''
     runs-on: ubuntu-26.04

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+* Artifacts no longer have Gradle capabilities for selecting a platform. Add the bundles
+  of the platform instead, such as `no.beint.glimt:avif-macos-arm64`. See
+  [Deployment](docs/deployment.md).
+
 ## 0.10.3
 
 * `convert(Path)` reads named pipes and devices as streams again. 0.10.2 lost their first byte and then blocked.

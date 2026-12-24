@@ -1,5 +1,5 @@
 .git
-.gradle
-**/build
+.smie
+build
 native/.work
 .idea

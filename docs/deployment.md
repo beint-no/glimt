@@ -2,34 +2,32 @@
 
 ## Choose a native bundle
 
-| Gradle platform | Runtime |
+| Platform | Runtime |
 | --- | --- |
 | `linux-x64-musl` (default) | Alpine 3.24, musl 1.2.6. Resize requires AVX2. |
 | `linux-x64-glibc` | glibc 2.43+, tested on Ubuntu 26.04 |
 | `macos-arm64` | Apple Silicon, macOS 26+ |
-| `portable` | All three platforms |
 
-For the default, use the [quick start](../README.md). To replace the default
-bundle, request the platform capability on `all` or on each native codec you
-select. For example, to read JPEG and PNG and write resized AVIF on Linux
-with glibc, use these Gradle Kotlin DSL dependencies.
+Each codec brings its musl bundle. For another platform, add its bundle for each
+codec you use: the artifact is named `<codec>-<platform>`. Glimt loads the one that
+matches the machine, so an application can carry several. For example, to read JPEG
+and PNG and write resized AVIF on Linux with glibc:
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:avif:0.10.3") {
-        capabilities { requireCapability("no.beint.glimt:avif-platform-linux-x64-glibc") }
-    }
+    implementation("no.beint.glimt:avif:0.10.3")
     for (module in listOf("jpeg", "png", "resize")) {
-        runtimeOnly("no.beint.glimt:$module:0.10.3") {
-            capabilities { requireCapability("no.beint.glimt:$module-platform-linux-x64-glibc") }
-        }
+        runtimeOnly("no.beint.glimt:$module:0.10.3")
+    }
+    for (module in listOf("avif", "jpeg", "png", "resize")) {
+        runtimeOnly("no.beint.glimt:$module-linux-x64-glibc:0.10.3")
     }
 }
 ```
 
-For a single application that runs on every supported platform, use
-`implementation("no.beint.glimt:all:0.10.3")` with the capability
-`no.beint.glimt:all-platform-portable`.
+This works in every build tool. Exclude the `linux-x64-musl` artifacts if the size of
+the application matters. Versions up to 0.10.3 also have Gradle capabilities such as
+`no.beint.glimt:avif-platform-linux-x64-glibc`; later versions do not.
 
 ## Launch and packaging
 

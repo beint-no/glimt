@@ -1,0 +1,13 @@
+api_deps = [
+  ":core",
+  ":avif",
+  ":jpeg",
+  ":jpegli",
+  ":png",
+  ":webp",
+  ":heic",
+  ":jxl",
+  ":extra",
+  ":resize",
+  ":jdk-imageio",
+]

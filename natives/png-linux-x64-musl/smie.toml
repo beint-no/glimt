@@ -1,0 +1,15 @@
+deps = [":core"]
+
+[resource_paths]
+"../../native/dist/linux-x64-musl/png" = "no/beint/glimt/natives/png/linux-x64-musl"
+
+[publish.licenses]
+"Apache-2.0" = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+"Bundled upstream native licenses" = "https://github.com/beint-no/glimt/blob/main/docs/native-licenses.md"
+
+[publish.source_paths]
+"../../native/src" = "native/src"
+"../../native/build.py" = "native/build.py"
+"../../native/source_hash.py" = "native/source_hash.py"
+"../../native/sources.json" = "native/sources.json"
+"../../native/licenses" = "native/licenses"

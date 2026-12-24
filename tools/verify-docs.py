@@ -6,10 +6,10 @@
 
 import pathlib
 import re
-import sys
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EXPECTED = sys.argv[1]
+EXPECTED = tomllib.loads((ROOT / "smie.toml").read_text())["workspace"]["version"]
 MARKDOWN = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 VERSIONED = [ROOT / "README.md", ROOT / "docs/deployment.md"]
 failures = []

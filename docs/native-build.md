@@ -5,13 +5,14 @@ when developing Glimt.
 
 ## Build and test
 
-Install JDK 27, Python 3.15, uv, C/C++ compilers, CMake, Ninja, pkg-config,
+Install JDK 27, [Smie](https://github.com/beint-no/smie), Python 3.15, uv, C/C++ compilers, CMake, Ninja, pkg-config,
 Make and patch. Add NASM on x86-64, patchelf and Perl on Linux, or the
 Command Line Tools on macOS. The build script pins Meson through uv.
 
 ```sh
 uv run --script native/build.py
-./gradlew build
+uv run --script tools/placeholder-bundles.py
+smie check
 uv run --script tools/runtime-smoke.py
 ```
 
@@ -20,7 +21,8 @@ and Linux x64 glibc on Linux. Pass `--platform linux-x64-musl` to both for
 musl. Use `--codecs avif,jpeg,png,resize` for a partial build. Build `png`
 before `extra`. The full test suite needs all codecs for the host.
 
-Gradle runs the image corpus, conversion and API tests. The smoke test runs
+`placeholder-bundles.py` creates empty folders for the platforms that are not
+built here. Smie runs the image corpus, conversion and API tests. The smoke test runs
 a small bundle on the classpath and module path with only `java.base`.
 [AVIF compression and timing measurements](benchmarks.md) are separate.
 
@@ -49,8 +51,8 @@ CC=clang CXX=clang++ uv run --script native/sanitize.py
 
 ## Publish
 
-1. Update the version in `build.gradle.kts`, the README, the deployment
-   examples and the changelog. Run `uv run --script tools/verify-docs.py <version>`.
+1. Update the version in `smie.toml`, the README, the deployment
+   examples and the changelog.
 2. Check the release PR's Verify run for all three platforms, minimal runtimes,
    clean Linux containers and sanitizers. For local release verification, run
    `uv run --script native/build.py --fetch-sources` followed by
@@ -58,12 +60,13 @@ CC=clang CXX=clang++ uv run --script native/sanitize.py
    Collection checks the workflow revision, sanitizer result and ZIP digests,
    then runs `tools/verify-release.py` over all 27 bundles and their sources.
 3. Keep the archives and collected ZIPs under `native/.work` through publication.
-   Run the Gradle build and runtime smoke test above. Inspect the JARs, POMs
+   Run `smie bundle` and the runtime smoke test above. Inspect the JARs, POMs
    and [notices](native-licenses.md) before merging.
 4. Fast-forward `main` and push `v<version>` at the merged commit. The
    [publish workflow](../.github/workflows/publish.yml) waits for the tagged
    commit's Verify run, fetches sources, collects bundles, signs and publishes
-   to Maven Central.
+   to Maven Central. For a tagged commit, `smie publish` also runs
+   `tools/verify-release.py`, so incomplete bundles are never published.
 5. Resolve the published artifacts from Central in a clean consumer and run
    conversions before updating downstream applications.
 

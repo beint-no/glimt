@@ -15,7 +15,7 @@ The default bundle targets **Linux x64 musl**. For macOS ARM64,
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:all:0.10.3")
+    implementation("no.beint.glimt:all:0.11.0")
 }
 ```
 

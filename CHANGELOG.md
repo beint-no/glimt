@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 * Artifacts no longer have Gradle capabilities for selecting a platform. Add the bundles
   of the platform instead, such as `no.beint.glimt:avif-macos-arm64`. See

@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ubuntu-26.04
+    runs-on: macos-26 # the tests need a bundle for the machine they run on
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -25,8 +25,10 @@ jobs:
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - name: Install Smie
-        run: scripts/install-smie.sh
+      - name: Install Smie and GnuPG
+        run: |
+          scripts/install-smie.sh
+          command -v gpg || brew install gnupg
       - name: Wait for the Verify run of the tagged commit
         id: verify-run
         env:

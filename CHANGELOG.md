@@ -5,6 +5,7 @@
 * Artifacts no longer have Gradle capabilities for selecting a platform. Add the bundles
   of the platform instead, such as `no.beint.glimt:avif-macos-arm64`. See
   [Deployment](docs/deployment.md).
+* Remove the `linux-x64-glibc` bundles. Glimt supports macOS ARM64 and Linux x64 musl.
 
 ## 0.10.3
 

@@ -47,7 +47,7 @@ revisions = set()
 runs = set()
 workflow_revisions = set()
 verified_archives = set()
-for platform in ('macos-arm64', 'linux-x64-glibc', 'linux-x64-musl'):
+for platform in ('macos-arm64', 'linux-x64-musl'):
     for codec, sources in CODECS.items():
         folder = ROOT / 'native/dist' / platform / codec
         manifest = dict(line.split('=', 1) for line in (folder / 'manifest.properties').read_text().splitlines() if line)
@@ -84,4 +84,4 @@ revision = revisions.pop()
 subprocess.run(['git', 'diff', '--exit-code', revision, '--', 'native'], cwd=ROOT, check=True,
                stdout=subprocess.DEVNULL)
 print('Verified native source revision', revision)
-print('Publication gate: all 27 native bundles and corresponding sources verified')
+print('Publication gate: all 18 native bundles and corresponding sources verified')

@@ -16,9 +16,9 @@ smie check
 uv run --script tools/runtime-smoke.py
 ```
 
-Build on the target platform. Both scripts default to macOS ARM64 on macOS
-and Linux x64 glibc on Linux. Pass `--platform linux-x64-musl` to both for
-musl. Use `--codecs avif,jpeg,png,resize` for a partial build. Build `png`
+Build on the target platform. On Alpine Linux, pass
+`--platform linux-x64-musl` to both scripts. `native/Dockerfile.musl` does the
+whole musl build and test. Use `--codecs avif,jpeg,png,resize` for a partial build. Build `png`
 before `extra`. The full test suite needs all codecs for the host.
 
 `placeholder-bundles.py` creates empty folders for the platforms that are not
@@ -53,12 +53,12 @@ CC=clang CXX=clang++ uv run --script native/sanitize.py
 
 1. Update the version in `smie.toml`, the README, the deployment
    examples and the changelog.
-2. Check the release PR's Verify run for all three platforms, minimal runtimes,
-   clean Linux containers and sanitizers. For local release verification, run
+2. Check the release PR's Verify run for both platforms, minimal runtimes,
+   the clean musl container and sanitizers. For local release verification, run
    `uv run --script native/build.py --fetch-sources` followed by
    `uv run --script tools/collect-native-release.py <verify-run-id>`.
    Collection checks the workflow revision, sanitizer result and ZIP digests,
-   then runs `tools/verify-release.py` over all 27 bundles and their sources.
+   then runs `tools/verify-release.py` over all 18 bundles and their sources.
 3. Keep the archives and collected ZIPs under `native/.work` through publication.
    Run `smie bundle` and the runtime smoke test above. Inspect the JARs, POMs
    and [notices](native-licenses.md) before merging.

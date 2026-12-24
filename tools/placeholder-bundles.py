@@ -9,6 +9,6 @@ Without them the build fails, because a release must never miss a bundle. tools/
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for platform in ('macos-arm64', 'linux-x64-glibc', 'linux-x64-musl'):
+for platform in ('macos-arm64', 'linux-x64-musl'):
     for codec in ('avif', 'jpeg', 'jpegli', 'png', 'webp', 'heic', 'jxl', 'extra', 'resize'):
         (ROOT / 'native/dist' / platform / codec).mkdir(parents=True, exist_ok=True)

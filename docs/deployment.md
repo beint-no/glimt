@@ -5,13 +5,12 @@
 | Platform | Runtime |
 | --- | --- |
 | `linux-x64-musl` (default) | Alpine 3.24, musl 1.2.6. Resize requires AVX2. |
-| `linux-x64-glibc` | glibc 2.43+, tested on Ubuntu 26.04 |
 | `macos-arm64` | Apple Silicon, macOS 26+ |
 
 Each codec brings its musl bundle. For another platform, add its bundle for each
 codec you use: the artifact is named `<codec>-<platform>`. Glimt loads the one that
 matches the machine, so an application can carry several. For example, to read JPEG
-and PNG and write resized AVIF on Linux with glibc:
+and PNG and write resized AVIF, also on a Mac:
 
 ```kotlin
 dependencies {
@@ -20,14 +19,14 @@ dependencies {
         runtimeOnly("no.beint.glimt:$module:0.10.3")
     }
     for (module in listOf("avif", "jpeg", "png", "resize")) {
-        runtimeOnly("no.beint.glimt:$module-linux-x64-glibc:0.10.3")
+        runtimeOnly("no.beint.glimt:$module-macos-arm64:0.10.3")
     }
 }
 ```
 
-This works in every build tool. Exclude the `linux-x64-musl` artifacts if the size of
-the application matters. Versions up to 0.10.3 also have Gradle capabilities such as
-`no.beint.glimt:avif-platform-linux-x64-glibc`; later versions do not.
+This works in every build tool. Versions up to 0.10.3 also have bundles for
+`linux-x64-glibc`, and Gradle capabilities such as
+`no.beint.glimt:avif-platform-macos-arm64`. Later versions have neither.
 
 ## Launch and packaging
 

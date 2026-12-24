@@ -11,7 +11,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument('--platform', default='macos-arm64' if platform.system() == 'Darwin' else 'linux-x64-glibc')
+parser.add_argument('--platform', default='macos-arm64' if platform.system() == 'Darwin' else 'linux-x64-musl')
 parser.add_argument('--prepare-only', action='store_true')
 args = parser.parse_args()
 target = ROOT / 'build/runtime-smoke'

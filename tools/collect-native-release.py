@@ -48,7 +48,7 @@ if run['event'] == 'pull_request':
 artifacts = api('/actions/runs/' + str(args.run_id) + '/artifacts')['artifacts']
 cache = ROOT / 'native/.work/release-artifacts' / str(args.run_id)
 cache.mkdir(parents=True, exist_ok=True)
-for platform in ('macos-arm64', 'linux-x64-glibc', 'linux-x64-musl'):
+for platform in ('macos-arm64', 'linux-x64-musl'):
     artifact = next(item for item in artifacts if item['name'] == 'native-' + platform and not item['expired'])
     archive = cache / (platform + '.zip')
     with archive.open('wb') as output:

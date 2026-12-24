@@ -6,6 +6,9 @@
   of the platform instead, such as `no.beint.glimt:avif-macos-arm64`. See
   [Deployment](docs/deployment.md).
 * Remove the `linux-x64-glibc` bundles. Glimt supports macOS ARM64 and Linux x64 musl.
+* Run CI test suites and Maven Central publishing on Alpine Linux x64 musl (production target);
+  `macos-26` CI builds the `macos-arm64` native bundles without duplicating Java test runs.
+* Update `stb_image_resize2` to 2.52 and refresh `libyuv`.
 
 ## 0.10.3
 

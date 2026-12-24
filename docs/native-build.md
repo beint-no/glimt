@@ -16,8 +16,8 @@ smie check
 uv run --script tools/runtime-smoke.py
 ```
 
-Build on the target platform. On Alpine Linux, pass
-`--platform linux-x64-musl` to both scripts. `native/Dockerfile.musl` does the
+Build on the target platform. On Alpine Linux, `native/build.py` defaults to
+`linux-x64-musl` (`macos-arm64` on macOS). `native/Dockerfile.musl` does the
 whole musl build and test. Use `--codecs avif,jpeg,png,resize` for a partial build. Build `png`
 before `extra`. The full test suite needs all codecs for the host.
 
@@ -53,8 +53,8 @@ CC=clang CXX=clang++ uv run --script native/sanitize.py
 
 1. Update the version in `smie.toml`, the README, the deployment
    examples and the changelog.
-2. Check the release PR's Verify run for both platforms, minimal runtimes,
-   the clean musl container and sanitizers. For local release verification, run
+2. Check the release PR's Verify run for both native builds, the Alpine musl
+   test suite and clean container, and sanitizers. For local release verification, run
    `uv run --script native/build.py --fetch-sources` followed by
    `uv run --script tools/collect-native-release.py <verify-run-id>`.
    Collection checks the workflow revision, sanitizer result and ZIP digests,

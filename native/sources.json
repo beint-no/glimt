@@ -84,11 +84,11 @@
     "tree_sha256": "14670a4163512f40054ee1b27820904d1e1f59106cc617e6e0015832c96daea1"
   },
   "yuv": {
-    "version": "871eb273d03b82a04ddeb7ce6900e4e7548b867d",
-    "url": "https://chromium.googlesource.com/libyuv/libyuv/+archive/871eb273d03b82a04ddeb7ce6900e4e7548b867d.tar.gz",
-    "sha256": "37cfbee3ff8e2e3c8abee273123ef5a2dcf7e25a860b542cf20c70deaab9ea10",
+    "version": "df421b2dbd71fc5705182bcb066590ee47f5f9be",
+    "url": "https://chromium.googlesource.com/libyuv/libyuv/+archive/df421b2dbd71fc5705182bcb066590ee47f5f9be.tar.gz",
+    "sha256": "aa8d7fc75dcb4bca215ff2b3272aa1457cddc0fe67059c187a31f89e4ba3d467",
     "strip": false,
-    "tree_sha256": "ce6f0f32bcb764cb33cbe70db726ed03033f2ce95c0298d0992ce265d6b34255"
+    "tree_sha256": "b7214602ccd6e264034d3814eca8a293df33c0433bd44c77b3bc79a2ac2f1b6d"
   },
   "dav1d": {
     "version": "1.5.5",
@@ -107,8 +107,8 @@
     "sha256": "5124b0501c98d9930dbb065bfa1a5bbbd59ce0f12facb7e1e33aaef01a5f1f1a"
   },
   "stb": {
-    "version": "a4f303e34a92d1410d510cbe85a1781ce4b8c9fd",
-    "url": "https://github.com/nothings/stb_image_resize/archive/a4f303e34a92d1410d510cbe85a1781ce4b8c9fd.tar.gz",
-    "sha256": "4dbb10deec4551c1fba0e3f88eed4b215de746e0c66b600324da08090f365d2a"
+    "version": "7ac3d1fd2d38e4b5969b3c1a472c8e6eb0dfea2b",
+    "url": "https://github.com/nothings/stb_image_resize/archive/7ac3d1fd2d38e4b5969b3c1a472c8e6eb0dfea2b.tar.gz",
+    "sha256": "8b8faf7f69ce680f6b1d01e6bc480d1051b5f3fb4a2a6ce324e98686052de50f"
   }
 }

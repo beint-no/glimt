@@ -11,6 +11,10 @@ dir="$RUNNER_TEMP/smie"
 mkdir -p "$dir"
 curl --fail --silent --show-error --location --retry 3 --retry-all-errors -o "$dir/smie" \
   "https://github.com/beint-no/smie/releases/download/v$version/$file"
-echo "$sha256  $dir/smie" | shasum -a 256 --check
+if command -v sha256sum >/dev/null; then
+  echo "$sha256  $dir/smie" | sha256sum -c -
+else
+  echo "$sha256  $dir/smie" | shasum -a 256 --check
+fi
 chmod +x "$dir/smie"
 echo "$dir" >> "$GITHUB_PATH"

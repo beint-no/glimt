@@ -14,21 +14,15 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: macos-26 # the tests need a bundle for the machine they run on
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
         with:
-          distribution: corretto
-          java-version: '27'
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - name: Install Smie and GnuPG
-        run: |
-          scripts/install-smie.sh
-          command -v gpg || brew install gnupg
       - name: Wait for the Verify run of the tagged commit
         id: verify-run
         env:
@@ -53,10 +47,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/collect-native-release.py "${{ steps.verify-run.outputs.run_id }}"
-      - name: Build and publish
+      - name: Build and publish on Alpine musl
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           SIGNING_KEY: ${{ secrets.SIGNING_IN_MEMORY_KEY }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_IN_MEMORY_KEY_PASSWORD }}
-        run: smie publish --locked
+        run: |
+          docker build -f tools/Dockerfile.publish-musl -t glimt-publish-musl .
+          docker run --rm \
+            -v "$PWD:/work" \
+            -e MAVEN_CENTRAL_USERNAME \
+            -e MAVEN_CENTRAL_PASSWORD \
+            -e SIGNING_KEY \
+            -e SIGNING_KEY_PASSWORD \
+            glimt-publish-musl \
+            sh -c 'trap "rm -rf /work/.smie" EXIT; git config --global --add safe.directory /work && smie publish --locked'

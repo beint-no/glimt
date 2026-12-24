@@ -23,7 +23,7 @@ from source_hash import tree_hash
 ROOT = Path(__file__).resolve().parent
 LOCK = json.loads((ROOT / 'sources.json').read_text())
 parser = argparse.ArgumentParser()
-parser.add_argument('--platform', default='macos-arm64' if platform.system() == 'Darwin' else 'linux-x64-glibc')
+parser.add_argument('--platform', default='macos-arm64' if platform.system() == 'Darwin' else 'linux-x64-musl')
 parser.add_argument('--codecs', default='avif,jpeg,jpegli,png,webp,heic,jxl,extra,resize')
 parser.add_argument('--jobs', type=int, default=min(8, os.cpu_count() or 2))
 parser.add_argument('--sanitize', action='store_true', help='Build instrumented codecs in a separate output tree')
@@ -108,12 +108,15 @@ def source(name):
     if not stamp.exists() or stamp.read_text() not in accepted_stamps:
         if target.exists(): shutil.rmtree(target)
         target.mkdir(parents=True)
+        now = int(time.time())
         with tarfile.open(archive) as tar:
             for entry in tar.getmembers():
                 parts = Path(entry.name).parts
                 if spec.get('strip', True):
                     if len(parts) < 2: continue
                     entry.name = str(Path(*parts[1:]))
+                if entry.mtime > now:
+                    entry.mtime = now
                 tar.extract(entry, target, filter='data')
         for path in patches: run(['patch', '-t', '-p1', '-i', path], cwd=target)
         stamp.write_text(patched_stamp)

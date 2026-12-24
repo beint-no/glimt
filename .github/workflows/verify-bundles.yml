@@ -16,37 +16,21 @@ permissions:
   actions: read
 jobs:
   verify:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-26
-            platform: macos-arm64
-          - runner: ubuntu-26.04
-            platform: linux-x64-musl
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v6
-        if: matrix.platform != 'linux-x64-musl'
-        with:
-          distribution: corretto
-          java-version: '27'
       - uses: actions/setup-python@v7
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - name: Install Smie
-        run: scripts/install-smie.sh
-        if: matrix.platform != 'linux-x64-musl'
       - name: Download tested bundles and verify unchanged native inputs
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NATIVE_RUN: ${{ inputs.native_run }}
-          PLATFORM: ${{ matrix.platform }}
+          PLATFORM: linux-x64-musl
         run: |
           gh run download "$NATIVE_RUN" --name "native-$PLATFORM" --dir "native/dist/$PLATFORM"
           python3 - <<'PY'
@@ -67,18 +51,5 @@ jobs:
               assert len(parents) == 2 and parents[1] == source
           subprocess.run(['git', 'diff', '--exit-code', tested_revision, '--', 'native'], check=True)
           PY
-      - name: Test current Java code against release binaries
-        if: matrix.platform != 'linux-x64-musl'
-        run: |
-          python3 tools/placeholder-bundles.py
-          smie check --locked
-          python3 tools/runtime-smoke.py --platform '${{ matrix.platform }}'
       - name: Test musl Java code and clean runtime
-        if: matrix.platform == 'linux-x64-musl'
         run: docker build -f tools/Dockerfile.bundles-musl .
-      - uses: actions/upload-artifact@v7
-        if: always() && matrix.platform != 'linux-x64-musl'
-        with:
-          name: final-test-results-${{ matrix.platform }}
-          path: .smie/test-reports
-          include-hidden-files: true

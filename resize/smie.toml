@@ -1,0 +1,2 @@
+api_deps = [":core"]
+runtime_only = [":resize-linux-x64-musl"]

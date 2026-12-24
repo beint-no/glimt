@@ -1,0 +1,14 @@
+test_deps = [
+  ":all",
+  "org.junit.jupiter:junit-jupiter:6.1.3",
+  ":avif-macos-arm64",
+  ":jpeg-macos-arm64",
+  ":jpegli-macos-arm64",
+  ":png-macos-arm64",
+  ":webp-macos-arm64",
+  ":heic-macos-arm64",
+  ":jxl-macos-arm64",
+  ":extra-macos-arm64",
+  ":resize-macos-arm64",
+]
+test_jvm_args = ["--illegal-native-access=deny", "-Djava.awt.headless=true", "-Xmx1g"]

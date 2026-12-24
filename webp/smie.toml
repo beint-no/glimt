@@ -1,0 +1,2 @@
+api_deps = [":core"]
+runtime_only = [":webp-linux-x64-musl"]

@@ -1,6 +1,6 @@
 .git
-.gradle
-**/build
+.smie
+build
 native/.work
 native/dist
 .idea

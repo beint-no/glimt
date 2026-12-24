@@ -23,8 +23,6 @@ jobs:
           - runner: macos-26
             platform: macos-arm64
           - runner: ubuntu-26.04
-            platform: linux-x64-glibc
-          - runner: ubuntu-26.04
             platform: linux-x64-musl
     runs-on: ${{ matrix.runner }}
     steps:
@@ -40,16 +38,9 @@ jobs:
         with:
           python-version: '3.15'
           allow-prereleases: true
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
+      - name: Install Smie
+        run: scripts/install-smie.sh
         if: matrix.platform != 'linux-x64-musl'
-      - name: Verify glibc detection with a second libc installed
-        if: matrix.platform == 'linux-x64-glibc'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y musl
-          test -e /lib/ld-musl-x86_64.so.1
       - name: Download tested bundles and verify unchanged native inputs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -79,11 +70,9 @@ jobs:
       - name: Test current Java code against release binaries
         if: matrix.platform != 'linux-x64-musl'
         run: |
-          ./gradlew build -Pglimt.platform='${{ matrix.platform }}'
+          python3 tools/placeholder-bundles.py
+          smie check --locked
           python3 tools/runtime-smoke.py --platform '${{ matrix.platform }}'
-      - name: Test clean Ubuntu 26.04 glibc container
-        if: matrix.platform == 'linux-x64-glibc'
-        run: docker build --build-arg RUNTIME_IMAGE=ubuntu:26.04 -f native/Dockerfile.glibc-smoke .
       - name: Test musl Java code and clean runtime
         if: matrix.platform == 'linux-x64-musl'
         run: docker build -f tools/Dockerfile.bundles-musl .
@@ -91,4 +80,5 @@ jobs:
         if: always() && matrix.platform != 'linux-x64-musl'
         with:
           name: final-test-results-${{ matrix.platform }}
-          path: tests/build/reports/tests
+          path: .smie/test-reports
+          include-hidden-files: true

@@ -10,8 +10,8 @@ tools, runtime downloads or third-party Java libraries.
 
 ## Quick start
 
-The default bundle targets **Linux x64 musl**. For macOS ARM64, Linux x64
-glibc or a portable build, [select a platform](docs/deployment.md).
+The default bundle targets **Linux x64 musl**. For macOS ARM64,
+[add its bundles](docs/deployment.md).
 
 ```kotlin
 dependencies {

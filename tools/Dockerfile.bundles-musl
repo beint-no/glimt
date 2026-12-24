@@ -3,12 +3,13 @@ FROM amazoncorretto:27-alpine-jdk AS jdk
 RUN cp -a "$(readlink -f "$JAVA_HOME")" /jdk-copy
 
 FROM python:3.15.3-alpine3.24 AS tested
-RUN apk add --no-cache fontconfig freetype
+RUN apk add --no-cache bash curl perl-utils fontconfig freetype
 COPY --from=jdk /jdk-copy /opt/jdk
 ENV JAVA_HOME=/opt/jdk PATH=/opt/jdk/bin:$PATH
 WORKDIR /work
 COPY . .
-RUN ./gradlew build --no-daemon
+RUN RUNNER_TEMP=/opt GITHUB_PATH=/dev/null scripts/install-smie.sh
+RUN python3 tools/placeholder-bundles.py && /opt/smie/smie check --locked
 RUN python3 tools/runtime-smoke.py --platform linux-x64-musl --prepare-only
 RUN jlink --add-modules java.base --no-header-files --no-man-pages --output /smoke-runtime
 

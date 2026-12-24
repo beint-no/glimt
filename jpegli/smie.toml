@@ -1,0 +1,2 @@
+api_deps = [":core"]
+runtime_only = [":jpegli-linux-x64-musl"]

@@ -12,7 +12,7 @@ import no.beint.glimt.spi.PixelImage;
 import org.openjdk.jmh.annotations.*;
 import org.openjdk.jmh.infra.Blackhole;
 
-/** Measures the resize kernel separately from AVIF encoding. Run with ./gradlew :benchmarks:jmh. */
+/** Measures the resize kernel separately from AVIF encoding. Run with smie run benchmarks. */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3, time = 1)

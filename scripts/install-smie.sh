@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Installs the Smie release this repository builds with on a GitHub runner.
 set -euo pipefail
-version=2.3.3
+version=2.4.0
 case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64) file=smie-linux-amd64 sha256=1e1135c82e1b9caa7da374879971995bcccd4f9b4b2d0e454a15af941d7ee7f7 ;;
-  Darwin-arm64) file=smie-darwin-arm64 sha256=6ef8b070d011de2524170930d17d3e866694e2a2bee55514a14767ba95232a2e ;;
+  Linux-x86_64) file=smie-linux-amd64 sha256=62cd962fd5ec124e6fc567c1ba7f85c5a565075c580ac23ad4f3851518081046 ;;
+  Darwin-arm64) file=smie-darwin-arm64 sha256=cec53e56a9219c4278d8c7523c29ee0fd91bd91b9ebbb10b0e6608624ce5bfa5 ;;
   *) echo "No Smie release for $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 dir="$RUNNER_TEMP/smie"

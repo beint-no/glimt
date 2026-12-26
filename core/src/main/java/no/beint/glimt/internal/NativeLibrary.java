@@ -67,7 +67,7 @@ public final class NativeLibrary {
         if (override != null) {
             Path library = Path.of(override).toAbsolutePath();
             if (!Files.isRegularFile(library)) throw new ImageException(ImageException.Reason.MISSING_CODEC, "Native override is not a file: " + library);
-            return SymbolLookup.libraryLookup(library, LIBRARY_LIFETIME);
+            return link(library, "Cannot link native override: " + library);
         }
         String target = platform();
         NativeBundle bundle = ServiceLoader.load(NativeBundle.class).stream().map(ServiceLoader.Provider::get)
@@ -104,7 +104,8 @@ public final class NativeLibrary {
                     String actual = HexFormat.of().formatHex(digest.digest());
                     if (!actual.equals(hashes.getProperty(name))) throw new ImageException(ImageException.Reason.CODEC_FAILURE, "Native SHA-256 mismatch: " + name);
                 }
-                SymbolLookup lookup = SymbolLookup.libraryLookup(directory.resolve(filename), LIBRARY_LIFETIME);
+                SymbolLookup lookup = link(directory.resolve(filename),
+                    "Cannot link bundled " + codec + " for " + target + "; verify the supported OS baseline");
                 directory.toFile().deleteOnExit();
                 for (Path file : extracted) file.toFile().deleteOnExit();
                 loaded = true;
@@ -119,10 +120,16 @@ public final class NativeLibrary {
             }
         } catch (IOException | NoSuchAlgorithmException exception) {
             throw new ImageException(ImageException.Reason.MISSING_CODEC, "Cannot load bundled " + codec + " for " + target, exception);
+        }
+    }
+    private static SymbolLookup link(Path library, String failureMessage) {
+        try {
+            return SymbolLookup.libraryLookup(library, LIBRARY_LIFETIME);
         } catch (IllegalCallerException exception) {
-            throw new ImageException(ImageException.Reason.MISSING_CODEC, "Enable native access for no.beint.glimt (module path) or ALL-UNNAMED (class path)", exception);
-        } catch (UnsatisfiedLinkError exception) {
-            throw new ImageException(ImageException.Reason.MISSING_CODEC, "Cannot link bundled " + codec + " for " + target + "; verify the supported OS baseline", exception);
+            throw new ImageException(ImageException.Reason.MISSING_CODEC,
+                "Enable native access for no.beint.glimt (module path) or ALL-UNNAMED (class path)", exception);
+        } catch (IllegalArgumentException | UnsatisfiedLinkError exception) {
+            throw new ImageException(ImageException.Reason.MISSING_CODEC, failureMessage, exception);
         }
     }
 }

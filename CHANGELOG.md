@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.1
+
+* Skip IDCT scaling on lossless (SOF3) JPEGs so resizing cannot overflow the output buffer, and classify tables-only / corrupt-ICC JPEGs as `INVALID_INPUT`.
+* Enforce `maxMetadataBytes` on oversized PNG `iCCP` chunks instead of letting libpng silently drop them.
+* Detect alpha on WebP animated sub-rectangles and VP8X+VP8L frames.
+* Decode untagged grayscale BMP and TIFF images as sRGB in `jdk-imageio` instead of linear `CS_GRAY`.
+* Fix `DecodeLimits.checkDimensions` reason for `maxDecodedBytes`, `NativeLibrary` link error wrapping, `NativeMemory` fallback when native access is denied, and EXIF `Orientation=1` precedence.
+* Preserve unbundled `@rpath` libraries when building with `--sanitize` on macOS.
+
 ## 0.11.0
 
 * Artifacts no longer have Gradle capabilities for selecting a platform. Add the bundles

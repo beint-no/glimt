@@ -14,12 +14,12 @@ and PNG and write resized AVIF, also on a Mac:
 
 ```kotlin
 dependencies {
-    implementation("no.beint.glimt:avif:0.11.0")
+    implementation("no.beint.glimt:avif:0.11.1")
     for (module in listOf("jpeg", "png", "resize")) {
-        runtimeOnly("no.beint.glimt:$module:0.11.0")
+        runtimeOnly("no.beint.glimt:$module:0.11.1")
     }
     for (module in listOf("avif", "jpeg", "png", "resize")) {
-        runtimeOnly("no.beint.glimt:$module-macos-arm64:0.11.0")
+        runtimeOnly("no.beint.glimt:$module-macos-arm64:0.11.1")
     }
 }
 ```

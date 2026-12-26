@@ -29,17 +29,25 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     unsigned char *profile = NULL; size_t profile_size = 0;
     int failed = 0;
     if (tj3DecompressHeader(decoder, data, (size_t)size)) { failed = glimt_fail(out, tj3GetErrorStr(decoder)); goto done; }
-    out->width = (uint32_t)tj3Get(decoder, TJPARAM_JPEGWIDTH);
-    out->height = (uint32_t)tj3Get(decoder, TJPARAM_JPEGHEIGHT);
-    out->depth = (uint32_t)tj3Get(decoder, TJPARAM_PRECISION);
+    const int jpeg_width = tj3Get(decoder, TJPARAM_JPEGWIDTH);
+    const int jpeg_height = tj3Get(decoder, TJPARAM_JPEGHEIGHT);
+    const int jpeg_precision = tj3Get(decoder, TJPARAM_PRECISION);
+    if (jpeg_width < 1 || jpeg_height < 1 || jpeg_precision < 1) {
+        failed = glimt_fail_code(out, GLIMT_ERR_INVALID_INPUT, "Invalid JPEG header"); goto done;
+    }
+    out->width = (uint32_t)jpeg_width;
+    out->height = (uint32_t)jpeg_height;
+    out->depth = (uint32_t)jpeg_precision;
     const uint32_t source_width = out->width, source_height = out->height;
-    if (!source_width || !source_height || source_width > limits->max_dimension || source_height > limits->max_dimension ||
+    if (source_width > limits->max_dimension || source_height > limits->max_dimension ||
         (uint64_t)source_width * source_height > limits->max_pixels) {
         char message[96];
         snprintf(message, sizeof(message), "Image dimensions exceed configured limits: %ux%u", source_width, source_height);
         failed = glimt_fail_code(out, GLIMT_ERR_DIMENSIONS, message); goto done;
     }
-    if (limits->target_width && limits->target_height &&
+    /* Lossless JPEGs do not support IDCT scaling; libjpeg-turbo ignores any
+     * configured scaling factor and outputs full source dimensions. */
+    if (!tj3Get(decoder, TJPARAM_LOSSLESS) && limits->target_width && limits->target_height &&
         (limits->target_width < source_width || limits->target_height < source_height)) {
         int factor_count = 0;
         tjscalingfactor *factors = tj3GetScalingFactors(&factor_count);
@@ -67,8 +75,11 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     if ((failed = glimt_allocate(out, limits)) != 0) goto done;
     int profile_status = tj3GetICCProfile(decoder, NULL, &profile_size);
     // TurboJPEG 3.2.2 reports a missing profile as fatal even for an untagged JPEG.
-    if (profile_size > limits->max_metadata_bytes || (profile_status && (profile_size || has_marker(data, (size_t)size, 0xe2, "ICC_PROFILE\0", 12)))) {
-        failed = glimt_fail(out, "Invalid or oversized JPEG colour profile"); goto done;
+    if (profile_size > limits->max_metadata_bytes) {
+        failed = glimt_fail_code(out, GLIMT_ERR_LIMITS, "Oversized JPEG colour profile"); goto done;
+    }
+    if (profile_status && (profile_size || has_marker(data, (size_t)size, 0xe2, "ICC_PROFILE\0", 12))) {
+        failed = glimt_fail_code(out, GLIMT_ERR_INVALID_INPUT, "Invalid JPEG colour profile"); goto done;
     }
     if (profile_size && tj3GetICCProfile(decoder, &profile, &profile_size)) { failed = glimt_fail(out, "Cannot read JPEG profile"); goto done; }
     int colorspace = tj3Get(decoder, TJPARAM_COLORSPACE);

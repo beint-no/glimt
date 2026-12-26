@@ -2,7 +2,7 @@
 #include <png.h>
 #include <setjmp.h>
 #include "color.h"
-typedef struct { const uint8_t *data; size_t size, position; glimt_image *out; int status; } png_input;
+typedef struct { const uint8_t *data; size_t size, position; glimt_image *out; volatile int status; } png_input;
 static void read_png(png_structp png, png_bytep target, png_size_t length) {
     png_input *input = (png_input *)png_get_io_ptr(png);
     if (length > input->size - input->position) png_error(png, "Truncated PNG");
@@ -19,8 +19,20 @@ static void png_failure(png_structp png, png_const_charp message) {
 }
 static void png_warning_handler(png_structp png, png_const_charp message) {
     png_input *input = (png_input *)png_get_error_ptr(png);
-    if (message && strstr(message, "exceeds user limit in IHDR")) {
+    if (!message) return;
+    if (strstr(message, "exceeds user limit in IHDR")) {
         input->status = GLIMT_ERR_DIMENSIONS;
+        return;
+    }
+    /* libpng reports an iCCP profile exceeding png_set_chunk_malloc_max as a
+     * benign warning and drops the chunk. Fail explicitly so max_metadata_bytes
+     * cannot silently strip a colour profile. */
+    static const char suffix[] = "h: profile too long";
+    const size_t length = strlen(message);
+    if (!strncmp(message, "iCCP:", 5) && length >= sizeof(suffix) - 1 &&
+        !strcmp(message + length - (sizeof(suffix) - 1), suffix)) {
+        input->status = GLIMT_ERR_LIMITS;
+        png_error(png, "Colour profile exceeds configured limit");
     }
 }
 API const char *glimt_version(void) { return PNG_LIBPNG_VER_STRING; }

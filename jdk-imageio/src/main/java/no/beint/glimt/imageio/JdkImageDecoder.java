@@ -1,6 +1,11 @@
 package no.beint.glimt.imageio;
 
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
+import java.awt.image.ComponentColorModel;
+import java.awt.image.DataBuffer;
+import java.awt.image.WritableRaster;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -17,6 +22,7 @@ import org.w3c.dom.Node;
 /** Optional legacy-format reader using only JDK providers. Normalizes output to 8-bit sRGB. */
 public final class JdkImageDecoder implements ImageDecoder {
     private static final ValueLayout.OfInt RGBA = ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN);
+    private static final ColorSpace LINEAR_GRAY = ColorSpace.getInstance(ColorSpace.CS_GRAY);
     public JdkImageDecoder() {}
     @Override public Set<ImageFormat> formats() { return Set.of(ImageFormat.GIF, ImageFormat.BMP, ImageFormat.TIFF, ImageFormat.WBMP); }
     @Override public PixelImage decode(MemorySegment input, ImageFormat format, DecodeLimits limits, FramePolicy frames, Arena arena) {
@@ -88,12 +94,7 @@ public final class JdkImageDecoder implements ImageDecoder {
                 int rgbaBackground = Integer.rotateLeft(background, 8);
                 for (long offset = 0; offset < pixels.byteSize(); offset += 4) pixels.set(RGBA, offset, rgbaBackground);
             }
-            int[] row = new int[image.getWidth()];
-            for (int y = 0; y < image.getHeight(); y++) {
-                image.getRGB(0, y, row.length, 1, row, 0, row.length);
-                for (int x = 0; x < row.length; x++) row[x] = Integer.rotateLeft(row[x], 8);
-                MemorySegment.copy(row, 0, pixels, RGBA, (y + (long)top) * stride + (long)left * 4, row.length);
-            }
+            copyPixels(image, pixels, stride, left, top);
             image.flush();
             int orientation = 1;
             if (format == ImageFormat.TIFF) {
@@ -115,6 +116,48 @@ public final class JdkImageDecoder implements ImageDecoder {
         } catch (IOException | RuntimeException exception) {
             throw new ImageException(ImageException.Reason.INVALID_INPUT, "Cannot decode " + format, exception);
         } finally { reader.dispose(); }
+    }
+    private static void copyPixels(BufferedImage image, MemorySegment pixels, long stride, int left, int top) {
+        int imgWidth = image.getWidth(), imgHeight = image.getHeight();
+        ColorModel colorModel = image.getColorModel();
+        WritableRaster raster = image.getRaster();
+        DataBuffer buffer = raster.getDataBuffer();
+        int[] row = new int[imgWidth];
+        // JDK ImageIO assigns linear CS_GRAY to untagged grayscale BMP/TIFF images,
+        // which washes out midtones via getRGB(); embedded gray ICC profiles construct
+        // a distinct ICC_ColorSpace instance and remain on the color-managed path.
+        if (colorModel instanceof ComponentColorModel
+                && colorModel.getColorSpace() == LINEAR_GRAY
+                && colorModel.getNumComponents() == (colorModel.hasAlpha() ? 2 : 1)
+                && (buffer.getDataType() == DataBuffer.TYPE_BYTE || buffer.getDataType() == DataBuffer.TYPE_USHORT)) {
+            boolean hasAlpha = colorModel.hasAlpha();
+            int gBits = colorModel.getComponentSize(0);
+            int aBits = hasAlpha ? colorModel.getComponentSize(1) : 8;
+            if (gBits >= 1 && gBits <= 16 && aBits >= 1 && aBits <= 16) {
+                int gMax = (1 << gBits) - 1;
+                int aMax = (1 << aBits) - 1;
+                boolean premultiplied = hasAlpha && colorModel.isAlphaPremultiplied();
+                for (int y = 0; y < imgHeight; y++) {
+                    for (int x = 0; x < imgWidth; x++) {
+                        int gSample = Math.min(gMax, Math.max(0, raster.getSample(x, y, 0)));
+                        int aSample = hasAlpha ? Math.min(aMax, Math.max(0, raster.getSample(x, y, 1))) : aMax;
+                        if (premultiplied) {
+                            gSample = aSample == 0 ? 0 : (int) Math.min(gMax, ((long) gSample * aMax + aSample / 2) / aSample);
+                        }
+                        int g = gMax == 255 ? gSample : (int) (((long) gSample * 255 + gMax / 2) / gMax);
+                        int a = !hasAlpha ? 255 : (aMax == 255 ? aSample : (int) (((long) aSample * 255 + aMax / 2) / aMax));
+                        row[x] = (g << 24) | (g << 16) | (g << 8) | a;
+                    }
+                    MemorySegment.copy(row, 0, pixels, RGBA, (y + (long) top) * stride + (long) left * 4, imgWidth);
+                }
+                return;
+            }
+        }
+        for (int y = 0; y < imgHeight; y++) {
+            image.getRGB(0, y, row.length, 1, row, 0, row.length);
+            for (int x = 0; x < row.length; x++) row[x] = Integer.rotateLeft(row[x], 8);
+            MemorySegment.copy(row, 0, pixels, RGBA, (y + (long) top) * stride + (long) left * 4, row.length);
+        }
     }
     private static Node find(Node node, String name) {
         if (node == null) return null;

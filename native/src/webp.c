@@ -12,6 +12,16 @@ API int glimt_decode(const uint8_t *data, uint64_t size, const glimt_limits *lim
     out->frames = WebPDemuxGetI(demux, WEBP_FF_FRAME_COUNT);
     const uint32_t flags = WebPDemuxGetI(demux, WEBP_FF_FORMAT_FLAGS);
     out->alpha = (flags & ALPHA_FLAG) != 0;
+    WebPIterator frame;
+    if (WebPDemuxGetFrame(demux, 1, &frame)) {
+        if (frame.has_alpha || ((flags & ANIMATION_FLAG) &&
+            (frame.x_offset != 0 || frame.y_offset != 0 ||
+             frame.width < 0 || frame.height < 0 ||
+             (uint32_t)frame.width != out->width || (uint32_t)frame.height != out->height))) {
+            out->alpha = 1;
+        }
+        WebPDemuxReleaseIterator(&frame);
+    }
     int failed = glimt_frames(out, limits);
     if (!failed) failed = glimt_allocate(out, limits);
     if (!failed && !(flags & ANIMATION_FLAG)) {

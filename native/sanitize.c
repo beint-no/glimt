@@ -150,6 +150,52 @@ static void sanitize_jpeg_regressions(decode_fn decode, release_fn release) {
     if (decode(bad_icc, sizeof(bad_icc), &limits, &out) != GLIMT_ERR_INVALID_INPUT || out.pixels || out.icc) abort();
 }
 
+static void sanitize_png_regressions(decode_fn decode, int argc, char **argv) {
+    int checked = 0;
+    for (int arg = 2; arg < argc; arg++) {
+        if (!strstr(argv[arg], "paris_icc_exif_xmp.png")) continue;
+        FILE *file = fopen(argv[arg], "rb");
+        if (!file || fseek(file, 0, SEEK_END)) abort();
+        long length = ftell(file);
+        if (length < 1) abort();
+        rewind(file);
+        uint8_t *data = malloc((size_t)length);
+        if (!data || fread(data, 1, (size_t)length, file) != (size_t)length) abort();
+        fclose(file);
+        glimt_limits limits = {1000000, 32u << 20, 256, 4096, 100, 1, 1, 0, 0};
+        glimt_image out;
+        if (decode(data, (size_t)length, &limits, &out) != GLIMT_ERR_LIMITS || out.pixels || out.icc) abort();
+        free(data);
+        checked = 1;
+    }
+    if (!checked) abort();
+}
+
+static void sanitize_webp_regressions(decode_fn decode, release_fn release) {
+    static const uint8_t webp_anim_subrect[90] = {
+        0x52, 0x49, 0x46, 0x46, 0x52, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58,
+        0x0a, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x41, 0x4e,
+        0x49, 0x4d, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x4e, 0x4d, 0x46,
+        0x26, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x0a, 0x00, 0x00, 0x00, 0x56, 0x50, 0x38, 0x4c, 0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00,
+        0x00, 0xe8, 0x7f, 0x01, 0x0a, 0xd0, 0xff, 0x02, 0x00, 0x00
+    };
+    static const uint8_t webp_vp8x_vp8l_alpha[52] = {
+        0x52, 0x49, 0x46, 0x46, 0x2c, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58,
+        0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x56, 0x50,
+        0x38, 0x4c, 0x0d, 0x00, 0x00, 0x00, 0x2f, 0x00, 0x00, 0x00, 0x10, 0x28, 0x45, 0x15, 0xea, 0x51,
+        0xc0, 0x02, 0x00, 0x00
+    };
+    glimt_limits limits = {1000000, 32u << 20, 1u << 20, 4096, 100, 1, 1, 0, 0};
+    glimt_image out;
+    if (decode(webp_anim_subrect, sizeof(webp_anim_subrect), &limits, &out) ||
+        out.width != 3 || out.height != 2 || !out.alpha || out.pixels[3] != 0 || out.pixels[11] != 255) abort();
+    release(out.pixels); release(out.icc);
+    if (decode(webp_vp8x_vp8l_alpha, sizeof(webp_vp8x_vp8l_alpha), &limits, &out) ||
+        out.width != 1 || out.height != 1 || !out.alpha || out.pixels[3] != 128) abort();
+    release(out.pixels); release(out.icc);
+}
+
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
     uint8_t rgba8[] = {64,32,16,128, 9,9,9,0};
@@ -171,6 +217,8 @@ int main(int argc, char **argv) {
         return sanitize_resize(library, release);
     }
     if (strstr(argv[1], "libglimt_jpeg.")) sanitize_jpeg_regressions(decode, release);
+    if (strstr(argv[1], "libglimt_png.")) sanitize_png_regressions(decode, argc, argv);
+    if (strstr(argv[1], "libglimt_webp.")) sanitize_webp_regressions(decode, release);
     glimt_limits limits = {1000000, 32u << 20, 1u << 20, 4096, 100, 1, 1, 0, 0};
     unsigned total = 0, valid = 0;
     for (int arg = 2; arg < argc; arg++) {

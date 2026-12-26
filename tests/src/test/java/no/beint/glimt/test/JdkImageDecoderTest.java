@@ -1,11 +1,21 @@
 package no.beint.glimt.test;
 
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_Profile;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.ValueLayout;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.plugins.tiff.BaselineTIFFTagSet;
+import javax.imageio.plugins.tiff.TIFFDirectory;
+import javax.imageio.plugins.tiff.TIFFField;
+import javax.imageio.plugins.tiff.TIFFTag;
 import no.beint.glimt.DecodeLimits;
 import no.beint.glimt.FramePolicy;
 import no.beint.glimt.ImageException;
@@ -87,5 +97,130 @@ class JdkImageDecoderTest {
                 arena.allocateFrom(ValueLayout.JAVA_BYTE, malformedTiff), ImageFormat.TIFF, DecodeLimits.DEFAULT, FramePolicy.REJECT, arena));
             assertEquals(ImageException.Reason.INVALID_INPUT, tiffErr.reason());
         }
+    }
+
+    @Test
+    void decodesUntaggedGrayscaleBmpAndTiffAsSrgbWhileHonoringEmbeddedGrayIcc() throws Exception {
+        // 8-bit BMP with a standard 0..255 grayscale palette: pixel 128 has literal RGB (128, 128, 128).
+        int headerSize = 54, paletteSize = 256 * 4, dataOffset = headerSize + paletteSize;
+        byte[] grayBmp = new byte[dataOffset + 4];
+        ByteBuffer bmpBuf = ByteBuffer.wrap(grayBmp).order(ByteOrder.LITTLE_ENDIAN);
+        grayBmp[0] = 'B'; grayBmp[1] = 'M';
+        bmpBuf.putInt(2, grayBmp.length);
+        bmpBuf.putInt(10, dataOffset);
+        bmpBuf.putInt(14, 40);
+        bmpBuf.putInt(18, 1);
+        bmpBuf.putInt(22, 1);
+        bmpBuf.putShort(26, (short) 1);
+        bmpBuf.putShort(28, (short) 8);
+        bmpBuf.putInt(46, 256);
+        for (int i = 0; i < 256; i++) {
+            int off = headerSize + i * 4;
+            grayBmp[off] = (byte) i;
+            grayBmp[off + 1] = (byte) i;
+            grayBmp[off + 2] = (byte) i;
+        }
+        grayBmp[dataOffset] = (byte) 128;
+
+        // Untagged 8-bit BlackIsZero, 8-bit WhiteIsZero, 16-bit gray, straight & premultiplied gray+alpha TIFFs.
+        byte[] gray8Black = minimalGrayTiff(8, 1, new byte[]{(byte) 128});
+        byte[] gray8White = minimalGrayTiff(8, 0, new byte[]{(byte) 100}); // 255 - 100 = 155
+        byte[] gray16 = minimalGrayTiff(16, 1, new byte[]{0, (byte) 0x80}); // 0x8000 -> 128
+        byte[] grayAlphaStraight = minimalGrayAlphaTiff(8, 2, new byte[]{(byte) 128, (byte) 128});
+        byte[] grayAlphaPremul = minimalGrayAlphaTiff(8, 1, new byte[]{(byte) 64, (byte) 128});
+        byte[] grayAlpha16Premul = minimalGrayAlphaTiff(16, 1, new byte[]{0, (byte) 0x40, 0, (byte) 0x80});
+
+        // Tagged grayscale TIFF with explicit linear CS_GRAY ICC profile must still convert 128 -> ~188.
+        var graySource = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_GRAY);
+        graySource.getRaster().setSample(0, 0, 0, 128);
+        byte[] taggedLinearGrayTiff;
+        var writer = ImageIO.getImageWritersByFormatName("TIFF").next();
+        try (var bytes = new ByteArrayOutputStream(); var ios = ImageIO.createImageOutputStream(bytes)) {
+            var param = writer.getDefaultWriteParam();
+            var metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(graySource), param);
+            var directory = TIFFDirectory.createFromMetadata(metadata);
+            byte[] grayIcc = ICC_Profile.getInstance(ColorSpace.CS_GRAY).getData();
+            directory.addTIFFField(new TIFFField(
+                BaselineTIFFTagSet.getInstance().getTag(BaselineTIFFTagSet.TAG_ICC_PROFILE),
+                TIFFTag.TIFF_UNDEFINED, grayIcc.length, grayIcc));
+            writer.setOutput(ios);
+            writer.write(null, new IIOImage(graySource, null, directory.getAsMetadata()), param);
+            ios.flush();
+            taggedLinearGrayTiff = bytes.toByteArray();
+        } finally {
+            writer.dispose();
+            graySource.flush();
+        }
+
+        var decoder = new JdkImageDecoder();
+        try (Arena arena = Arena.ofConfined()) {
+            assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 128, (byte) 255},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, grayBmp), ImageFormat.BMP,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 128, (byte) 255},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, gray8Black), ImageFormat.TIFF,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{(byte) 155, (byte) 155, (byte) 155, (byte) 255},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, gray8White), ImageFormat.TIFF,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 128, (byte) 255},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, gray16), ImageFormat.TIFF,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 128, (byte) 128},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, grayAlphaStraight), ImageFormat.TIFF,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 128, (byte) 128},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, grayAlphaPremul), ImageFormat.TIFF,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+            assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 128, (byte) 128},
+                decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, grayAlpha16Premul), ImageFormat.TIFF,
+                    DecodeLimits.DEFAULT, FramePolicy.REJECT, arena).pixels().toArray(ValueLayout.JAVA_BYTE));
+
+            var linearConverted = decoder.decode(arena.allocateFrom(ValueLayout.JAVA_BYTE, taggedLinearGrayTiff),
+                ImageFormat.TIFF, DecodeLimits.DEFAULT, FramePolicy.REJECT, arena);
+            assertEquals(188, Byte.toUnsignedInt(linearConverted.pixels().get(ValueLayout.JAVA_BYTE, 0)), 2);
+            assertEquals(255, Byte.toUnsignedInt(linearConverted.pixels().get(ValueLayout.JAVA_BYTE, 3)));
+        }
+    }
+
+    private static byte[] minimalGrayTiff(int bitsPerSample, int photometric, byte[] pixelBytes) {
+        int dataOffset = 8 + 2 + 8 * 12 + 4;
+        ByteBuffer b = ByteBuffer.allocate(dataOffset + pixelBytes.length).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) 'I').put((byte) 'I').putShort((short) 42).putInt(8);
+        b.putShort((short) 8);
+        tiffTag(b, 256, 4, 1, 1);
+        tiffTag(b, 257, 4, 1, 1);
+        tiffTag(b, 258, 3, 1, bitsPerSample);
+        tiffTag(b, 259, 3, 1, 1);
+        tiffTag(b, 262, 3, 1, photometric);
+        tiffTag(b, 273, 4, 1, dataOffset);
+        tiffTag(b, 277, 3, 1, 1);
+        tiffTag(b, 279, 4, 1, pixelBytes.length);
+        b.putInt(0);
+        b.put(pixelBytes);
+        return b.array();
+    }
+
+    private static byte[] minimalGrayAlphaTiff(int bitsPerSample, int extraSample, byte[] pixelBytes) {
+        int dataOffset = 8 + 2 + 9 * 12 + 4;
+        ByteBuffer b = ByteBuffer.allocate(dataOffset + pixelBytes.length).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) 'I').put((byte) 'I').putShort((short) 42).putInt(8);
+        b.putShort((short) 9);
+        tiffTag(b, 256, 4, 1, 1);
+        tiffTag(b, 257, 4, 1, 1);
+        tiffTag(b, 258, 3, 2, (bitsPerSample & 0xffff) | ((bitsPerSample & 0xffff) << 16));
+        tiffTag(b, 259, 3, 1, 1);
+        tiffTag(b, 262, 3, 1, 1);
+        tiffTag(b, 273, 4, 1, dataOffset);
+        tiffTag(b, 277, 3, 1, 2);
+        tiffTag(b, 279, 4, 1, pixelBytes.length);
+        tiffTag(b, 338, 3, 1, extraSample);
+        b.putInt(0);
+        b.put(pixelBytes);
+        return b.array();
+    }
+
+    private static void tiffTag(ByteBuffer b, int tag, int type, int count, int value) {
+        b.putShort((short) tag).putShort((short) type).putInt(count).putInt(value);
     }
 }

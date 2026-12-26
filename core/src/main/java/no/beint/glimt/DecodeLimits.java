@@ -89,8 +89,8 @@ public record DecodeLimits(long maxInputBytes, long maxPixels, long maxDecodedBy
                 "Image dimensions exceed configured limits: " + width + "x" + height);
         }
         if ((long) width * height * bytesPerPixel > maxDecodedBytes) {
-            throw new ImageException(ImageException.Reason.DIMENSIONS_EXCEEDED,
-                "Image dimensions exceed configured limits: " + width + "x" + height);
+            throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED,
+                "Decoded image exceeds configured byte limit");
         }
     }
 }

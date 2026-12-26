@@ -19,14 +19,23 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 public final class NativeMemory {
     private static final MethodHandle MALLOC, FREE;
     static {
-        Linker linker = Linker.nativeLinker();
-        SymbolLookup lookup = linker.defaultLookup();
-        MALLOC = linker.downcallHandle(lookup.findOrThrow("malloc"), FunctionDescriptor.of(ADDRESS, JAVA_LONG));
-        FREE = linker.downcallHandle(lookup.findOrThrow("free"), FunctionDescriptor.ofVoid(ADDRESS));
+        MethodHandle malloc = null, free = null;
+        try {
+            Linker linker = Linker.nativeLinker();
+            SymbolLookup lookup = linker.defaultLookup();
+            malloc = linker.downcallHandle(lookup.findOrThrow("malloc"), FunctionDescriptor.of(ADDRESS, JAVA_LONG));
+            free = linker.downcallHandle(lookup.findOrThrow("free"), FunctionDescriptor.ofVoid(ADDRESS));
+        } catch (IllegalCallerException ignored) {
+            // Native access is not granted; fall back to Arena.allocate so codecs
+            // report MISSING_CODEC instead of poisoning class initialization.
+        }
+        MALLOC = malloc;
+        FREE = free;
     }
     private NativeMemory() {}
     public static MemorySegment allocateUninitialized(Arena arena, long size) {
         if (size < 1) throw new IllegalArgumentException("Allocation size must be positive");
+        if (MALLOC == null) return arena.allocate(size, 8);
         MemorySegment memory;
         try { memory = (MemorySegment) MALLOC.invokeExact(size); }
         catch (Throwable error) { throw failure(error); }

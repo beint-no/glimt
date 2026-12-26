@@ -24,7 +24,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
         return read(null, input, input.byteSize(), format, limits);
     }
     private static Metadata read(byte[] array, MemorySegment segment, long sizeLimit, ImageFormat format, DecodeLimits limits) {
-        int orientation = 1, frames = 1, width = 0, height = 0;
+        int orientation = 0, frames = 1, width = 0, height = 0;
         if (format == ImageFormat.JPEG) {
             long pos = 2;
             while (pos < sizeLimit && Formats.byteAt(array, segment, pos) == 255) {
@@ -39,7 +39,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
                 if (marker == 0xe1 && Formats.text(array, segment, sizeLimit, pos + 2, "Exif\0\0")) {
                     if (length - 2 > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
                     int parsed = exif(array, segment, sizeLimit, pos + 8, length - 8);
-                    if (parsed != 0 && orientation == 1) orientation = parsed;
+                    if (parsed != 0 && orientation == 0) orientation = parsed;
                 } else if (isStartOfFrame(marker)) {
                     if (length < 8) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid JPEG frame header");
                     int frameHeight = unsignedShort(array, segment, pos + 3, false);
@@ -59,7 +59,7 @@ public record Metadata(int orientation, int frames, int width, int height) {
                 if (Formats.text(array, segment, sizeLimit, pos + 4, "eXIf")) {
                     if (size > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
                     int parsed = exif(array, segment, sizeLimit, pos + 8, size);
-                    if (parsed != 0 && orientation == 1) orientation = parsed;
+                    if (parsed != 0 && orientation == 0) orientation = parsed;
                 } else if (Formats.text(array, segment, sizeLimit, pos + 4, "acTL")) {
                     if (size != 8) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Invalid APNG animation control");
                     long count = Formats.unsignedInt(array, segment, pos + 8);
@@ -78,14 +78,14 @@ public record Metadata(int orientation, int frames, int width, int height) {
                     if (size > limits.maxMetadataBytes()) throw new ImageException(ImageException.Reason.LIMITS_EXCEEDED, "Oversized EXIF metadata");
                     long prefix = Formats.text(array, segment, sizeLimit, pos + 8, "Exif\0\0") ? 6 : 0;
                     int parsed = exif(array, segment, sizeLimit, pos + 8 + prefix, size - prefix);
-                    if (parsed != 0 && orientation == 1) orientation = parsed;
+                    if (parsed != 0 && orientation == 0) orientation = parsed;
                 }
                 long next = pos + 8L + size + (size & 1);
                 if (next > sizeLimit) throw new ImageException(ImageException.Reason.INVALID_INPUT, "Truncated WebP padding");
                 pos = next;
             }
         }
-        return new Metadata(orientation, frames, width, height);
+        return new Metadata(orientation != 0 ? orientation : 1, frames, width, height);
     }
     private static boolean isStartOfFrame(int marker) {
         return marker >= 0xc0 && marker <= 0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc;

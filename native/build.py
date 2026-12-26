@@ -192,8 +192,9 @@ def bridge(codec, libraries, shared=(), cflags=()):
             for line in dependencies:
                 path = line.strip().split(' (')[0]
                 if path.startswith(str(PREFIX)) or path.startswith('@rpath/'):
-                    dependency = (PREFIX / 'lib' / Path(path).name).resolve().name
-                    run(['install_name_tool', '-change', path, '@loader_path/' + dependency, item])
+                    bundled = PREFIX / 'lib' / Path(path).name
+                    if bundled.exists() and (target / bundled.resolve().name).exists():
+                        run(['install_name_tool', '-change', path, '@loader_path/' + bundled.resolve().name, item])
             if not args.sanitize:
                 run(['strip', '-S', '-x', item])
             run(['codesign', '--force', '--sign', '-', item])

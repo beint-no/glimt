@@ -1,6 +1,7 @@
-"""Canonical, timestamp-independent verification of pinned Gitiles archives."""
+"""Source identity: canonical Gitiles archive hashes, and build trees tied to their sources."""
 import hashlib
 import json
+import shutil
 import tarfile
 
 
@@ -23,3 +24,15 @@ def tree_hash(archive):
             entries.append([item.name, item.type.decode('ascii'), item.mode, item.linkname, digest])
     entries.sort(key=lambda entry: entry[0])
     return hashlib.sha256(json.dumps(entries, separators=(',', ':')).encode()).hexdigest()
+
+
+def fresh_tree(tree, sources):
+    # Build tools compare timestamps, and extracted sources keep the older times
+    # from their archives, so a tree cannot notice that its sources were replaced.
+    stamp = tree / '.glimt-sources.json'
+    expected = json.dumps(sources, sort_keys=True)
+    if not stamp.is_file() or stamp.read_text() != expected:
+        if tree.exists(): shutil.rmtree(tree)
+        tree.mkdir(parents=True)
+        stamp.write_text(expected)
+    return tree

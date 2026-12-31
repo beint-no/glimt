@@ -72,9 +72,9 @@
     "sha256": "24d18c9af2d1f5a17730b3f8d3f70a5c16e5ac303f5d9d5fe9dc00cf7ca82af2"
   },
   "magick": {
-    "version": "7.1.2-38",
-    "url": "https://github.com/ImageMagick/ImageMagick/archive/refs/tags/7.1.2-38.tar.gz",
-    "sha256": "87b7fa4c3190143d77acf1ecf0006f2ac8b492bccbab018f7189ed0cc82e1605"
+    "version": "7.1.2-39",
+    "url": "https://github.com/ImageMagick/ImageMagick/archive/refs/tags/7.1.2-39.tar.gz",
+    "sha256": "963130f248a8282fc5caa3cb65b1dada8cd6092229b08976839a24c9ee5a5f74"
   },
   "aom": {
     "version": "3.15.3",
@@ -91,9 +91,9 @@
     "tree_sha256": "b7214602ccd6e264034d3814eca8a293df33c0433bd44c77b3bc79a2ac2f1b6d"
   },
   "dav1d": {
-    "version": "1.5.5",
-    "url": "https://github.com/videolan/dav1d/archive/refs/tags/1.5.5.tar.gz",
-    "sha256": "76ad07ab121d68407b64a6f50f540c90ca0b066d178bdc9adbea14acf4ce25a9",
+    "version": "1.6.0",
+    "url": "https://github.com/videolan/dav1d/archive/refs/tags/1.6.0.tar.gz",
+    "sha256": "e3793e721f13318e5793f6c6d38dd4584a53870b24a39af76f1ad2cb2c6d294a",
     "strip": true
   },
   "brotli": {

@@ -112,4 +112,4 @@ their bytes when dequeued. Active native work runs to completion. Call
 
 [Build, test and publish](docs/native-build.md) ·
 [Native licenses and HEIC replacement](docs/native-licenses.md) ·
-[Apache-2.0 license](LICENSE)
+[ReAI Open Source License](LICENSE)

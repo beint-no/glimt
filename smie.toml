@@ -113,3 +113,6 @@ name = "Glimt"
 description = "Modular JDK 27 image conversion with bundled native codecs and no third-party Java runtime dependencies."
 developer = "Beint"
 url = "https://github.com/beint-no/glimt"
+
+[publish.licenses]
+"ReAI Open Source License" = "https://github.com/beint-no/glimt/blob/main/LICENSE"

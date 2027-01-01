@@ -1,6 +1,6 @@
 # Native components and redistribution
 
-Glimt's Java code and original C bridge are Apache-2.0. Bundled upstream code
+Glimt's Java code and original C bridge use the [ReAI Open Source License](../LICENSE). Bundled upstream code
 keeps its own licenses. Native JARs include a `licenses` directory beside the
 binaries, source locks in `build-info.json`, and a SHA-256 manifest. Their
 `-sources.jar` contains bridge source and the pinned build recipe. HEIC source
@@ -28,7 +28,7 @@ Independent JPEG Group. Linux builds statically link GCC runtime components
 where needed under GPLv3 with GCC Runtime Library Exception 3.1; both texts
 are included. No x265 encoder, Ghostscript or external delegate is shipped.
 
-The top-level Apache-2.0 license covers Glimt's original source. It cannot replace
+The top-level license covers Glimt's original source. It cannot replace
 the upstream notices, LGPL corresponding source, test-corpus license or GCC
 Runtime Library Exception required when redistributing the bundled components.
 Those files are intentionally kept only where their scope requires them and are

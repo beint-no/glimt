@@ -18,7 +18,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from source_hash import tree_hash
+from source_hash import fresh_tree, tree_hash
 
 ROOT = Path(__file__).resolve().parent
 LOCK = json.loads((ROOT / 'sources.json').read_text())
@@ -69,6 +69,14 @@ def download(url, target, attempts=4):
             print(f'Download failed ({error}); retrying in {delay}s [{attempt}/{attempts}]', flush=True)
             time.sleep(delay)
 
+def source_stamp(name):
+    spec = LOCK[name]
+    return ':'.join([spec.get('tree_sha256', spec['sha256']), *(patch['sha256'] for patch in spec.get('patches', []))])
+
+def build_tree(name, sources):
+    # Name every source whose files or installed headers the tree compiles.
+    return fresh_tree(BUILD / name, {source_name: source_stamp(source_name) for source_name in sources})
+
 @cache  # Verify each source and its patches once per build invocation.
 def source(name):
     spec = LOCK[name]
@@ -99,13 +107,9 @@ def source(name):
         if hashlib.sha256(path.read_bytes()).hexdigest() != patch['sha256']:
             raise RuntimeError('Source patch checksum mismatch: ' + patch['file'])
         patches.append(path)
-    patched_stamp = expected
-    if patches:
-        patched_stamp += ':' + hashlib.sha256(b''.join(path.read_bytes() for path in patches)).hexdigest()
     target = WORK / 'src' / name
     stamp = target / '.glimt-source-sha256'
-    accepted_stamps = (patched_stamp,) if patches else (expected, spec['sha256'])
-    if not stamp.exists() or stamp.read_text() not in accepted_stamps:
+    if not stamp.exists() or stamp.read_text() != source_stamp(name):
         if target.exists(): shutil.rmtree(target)
         target.mkdir(parents=True)
         now = int(time.time())
@@ -119,28 +123,38 @@ def source(name):
                     entry.mtime = now
                 tar.extract(entry, target, filter='data')
         for path in patches: run(['patch', '-t', '-p1', '-i', path], cwd=target)
-        stamp.write_text(patched_stamp)
+        stamp.write_text(source_stamp(name))
     return target
 
-def cmake(name, options=()):
+def cmake(name, options=(), uses=()):
     src = source(name)
-    run(['cmake', '-S', src, '-B', BUILD / name, '-G', 'Ninja',
+    tree = build_tree(name, [name, *uses])
+    run(['cmake', '-S', src, '-B', tree, '-G', 'Ninja',
          '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
          '-DCMAKE_INSTALL_PREFIX=' + str(PREFIX), '-DCMAKE_INSTALL_LIBDIR=lib',
          '-DCMAKE_PREFIX_PATH=' + str(PREFIX), '-DBUILD_SHARED_LIBS=OFF',
          '-DBUILD_TESTING=OFF', *options])
-    run(['cmake', '--build', BUILD / name, '--parallel', args.jobs])
-    run(['cmake', '--install', BUILD / name])
+    run(['cmake', '--build', tree, '--parallel', args.jobs])
+    run(['cmake', '--install', tree])
 
 @cache  # Several codecs share the exact same Little CMS build and install.
 def meson(name, options=()):
     src = source(name)
-    command = ['meson', 'setup', BUILD / name, src, '--prefix=' + str(PREFIX), '--libdir=lib',
+    tree = build_tree(name, [name])
+    command = ['meson', 'setup', tree, src, '--prefix=' + str(PREFIX), '--libdir=lib',
                '--buildtype=release', '--default-library=static', '-Db_staticpic=true', *options]
-    if (BUILD / name / 'build.ninja').exists(): command.append('--reconfigure')
+    if (tree / 'build.ninja').exists(): command.append('--reconfigure')
     run(command)
-    run(['meson', 'compile', '-C', BUILD / name, '-j', args.jobs])
-    run(['meson', 'install', '-C', BUILD / name])
+    run(['meson', 'compile', '-C', tree, '-j', args.jobs])
+    run(['meson', 'install', '-C', tree])
+
+@cache  # png and extra share these.
+def png_libraries():
+    cmake('zlib', ['-DZLIB_BUILD_TESTING=OFF', '-DZLIB_BUILD_SHARED=OFF', '-DZLIB_BUILD_STATIC=ON'])
+    cmake('png', ['-DPNG_SHARED=OFF', '-DPNG_STATIC=ON', '-DPNG_TESTS=OFF', '-DPNG_TOOLS=OFF',
+                  '-DZLIB_LIBRARY=' + str(PREFIX / 'lib/libz.a'), '-DZLIB_INCLUDE_DIR=' + str(PREFIX / 'include')],
+          uses=['zlib'])
+    meson('lcms', ('-Dtests=disabled', '-Dutils=false'))
 
 def notices(codec, names):
     target = DIST / codec / 'licenses'
@@ -163,7 +177,8 @@ def notices(codec, names):
 
 def bridge(codec, libraries, shared=(), cflags=()):
     target = DIST / codec
-    target.mkdir(parents=True, exist_ok=True)
+    if target.exists(): shutil.rmtree(target)
+    target.mkdir(parents=True)
     obj = BUILD / (codec + '-bridge.o')
     cpp = (ROOT / 'src' / (codec + '.cc')).exists()
     source_file = ROOT / 'src' / (codec + ('.cc' if cpp else '.c'))
@@ -182,9 +197,9 @@ def bridge(codec, libraries, shared=(), cflags=()):
     if suffix == 'so': libraries = ['-Wl,--start-group', *libraries, '-Wl,--end-group']
     run([ENV.get('CXX', 'c++'), *flags, *instrumentation, '-o', output, obj, *libraries, '-lm', '-pthread'])
     for name in shared:
-        candidates = list((PREFIX / 'lib').glob(name + '*.' + suffix + '*'))
-        for item in candidates:
-            if item.is_file() and not item.is_symlink(): shutil.copy2(item, target / item.name)
+        # The prefix can also hold older versions; the plain name links to the current one.
+        item = (PREFIX / 'lib' / (name + '.' + suffix)).resolve(strict=True)
+        shutil.copy2(item, target / item.name)
     if suffix == 'dylib':
         for item in target.glob('*.dylib'):
             run(['install_name_tool', '-id', '@loader_path/' + item.name, item])
@@ -226,7 +241,8 @@ for codec in args.codecs.split(','):
         # already disables; without this it would build aomenc and aomdec.
         cmake('avif', ['-DENABLE_APPS=OFF', '-DAVIF_CODEC_AOM=LOCAL', '-DAVIF_CODEC_AOM_DECODE=OFF', '-DAVIF_CODEC_DAV1D=LOCAL',
                       '-DAVIF_LIBYUV=LOCAL', '-DAVIF_BUILD_APPS=OFF', '-DAVIF_BUILD_TESTS=OFF', '-DAVIF_BUILD_EXAMPLES=OFF',
-                      '-DFETCHCONTENT_SOURCE_DIR_LIBAOM=' + str(aom), '-DFETCHCONTENT_SOURCE_DIR_LIBYUV=' + str(yuv)])
+                      '-DFETCHCONTENT_SOURCE_DIR_LIBAOM=' + str(aom), '-DFETCHCONTENT_SOURCE_DIR_LIBYUV=' + str(yuv)],
+              uses=['aom', 'dav1d', 'yuv'])
         archives = []
         for filename in ('libavif.a', 'libyuv.a', 'libaom.a', 'libdav1d.a'):
             matches = sorted((BUILD / 'avif').rglob(filename))
@@ -249,7 +265,7 @@ for codec in args.codecs.split(','):
                 if link.exists(): shutil.rmtree(link)
                 link.symlink_to(dependency, target_is_directory=True)
         meson('lcms', ('-Dtests=disabled', '-Dutils=false'))
-        jpegli_build = BUILD / 'jpegli'
+        jpegli_build = build_tree('jpegli', ['jpegli', 'jpegli-highway', 'jpegli-libjpeg', 'lcms'])
         run(['cmake', '-S', jpegli, '-B', jpegli_build, '-G', 'Ninja',
              '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
              '-DCMAKE_PREFIX_PATH=' + str(PREFIX), '-DBUILD_SHARED_LIBS=OFF', '-DBUILD_TESTING=OFF',
@@ -269,10 +285,7 @@ for codec in args.codecs.split(','):
                        '-I' + str(jpegli_build / 'lib/include/jpegli')])
         notices(codec, ['jpegli', 'jpegli-highway', 'jpegli-libjpeg', 'lcms'])
     elif codec == 'png':
-        cmake('zlib', ['-DZLIB_BUILD_TESTING=OFF', '-DZLIB_BUILD_SHARED=OFF', '-DZLIB_BUILD_STATIC=ON'])
-        cmake('png', ['-DPNG_SHARED=OFF', '-DPNG_STATIC=ON', '-DPNG_TESTS=OFF', '-DPNG_TOOLS=OFF',
-                      '-DZLIB_LIBRARY=' + str(PREFIX / 'lib/libz.a'), '-DZLIB_INCLUDE_DIR=' + str(PREFIX / 'include')])
-        meson('lcms', ('-Dtests=disabled', '-Dutils=false'))
+        png_libraries()
         bridge(codec, [PREFIX / 'lib/libpng16.a', PREFIX / 'lib/libz.a', PREFIX / 'lib/liblcms2.a'])
         notices(codec, ['png', 'zlib', 'lcms'])
     elif codec == 'webp':
@@ -289,7 +302,8 @@ for codec in args.codecs.split(','):
         cmake('heif', ['-DBUILD_SHARED_LIBS=ON', '-DENABLE_PLUGIN_LOADING=OFF', '-DWITH_LIBDE265=ON',
                       '-DWITH_X265=OFF', '-DWITH_X264=OFF', '-DWITH_OpenH264_DECODER=OFF', '-DWITH_AOM_DECODER=OFF',
                       '-DWITH_AOM_ENCODER=OFF', '-DWITH_DAV1D=OFF', '-DWITH_LIBSHARPYUV=OFF', '-DWITH_EXAMPLES=OFF',
-                      '-DWITH_GDK_PIXBUF=OFF', '-DBUILD_DOCUMENTATION=OFF', '-DENABLE_PARALLEL_TILE_DECODING=OFF', *runtime_flags])
+                      '-DWITH_GDK_PIXBUF=OFF', '-DBUILD_DOCUMENTATION=OFF', '-DENABLE_PARALLEL_TILE_DECODING=OFF', *runtime_flags],
+              uses=['de265'])
         meson('lcms', ('-Dtests=disabled', '-Dutils=false'))
         suffix = 'dylib' if platform.system() == 'Darwin' else 'so'
         bridge(codec, [PREFIX / 'lib' / ('libheif.' + suffix), PREFIX / 'lib/liblcms2.a'], ['libheif', 'libde265'])
@@ -306,7 +320,8 @@ for codec in args.codecs.split(','):
         cmake('jxl', ['-DJPEGXL_ENABLE_' + name + '=OFF' for name in
                      ('TOOLS', 'DEVTOOLS', 'DOXYGEN', 'MANPAGES', 'BENCHMARK', 'EXAMPLES', 'JNI', 'SJPEG',
                       'OPENEXR', 'SKCMS', 'VIEWERS', 'TCMALLOC', 'PLUGINS', 'TRANSCODE_JPEG', 'FUZZERS')] +
-                    ['-DJPEGXL_FORCE_SYSTEM_LCMS2=ON', '-DLCMS2_LIBRARY=' + str(PREFIX / 'lib/liblcms2.a')])
+                    ['-DJPEGXL_FORCE_SYSTEM_LCMS2=ON', '-DLCMS2_LIBRARY=' + str(PREFIX / 'lib/liblcms2.a')],
+              uses=['highway', 'brotli', 'lcms'])
         archives = []
         for name in ('libjxl.a', 'libjxl_cms.a', 'libbrotlidec.a', 'libbrotlicommon.a', 'libhwy.a'):
             matches = sorted((BUILD / 'jxl').rglob(name))
@@ -317,9 +332,8 @@ for codec in args.codecs.split(','):
     elif codec == 'extra':
         # Deliberately no system delegates, modules, external XML, fonts or utilities.
         # PNG is needed only for PNG-compressed ICO entries, zlib for PSD.
-        for dependency in ('libpng16.a', 'libz.a', 'liblcms2.a'):
-            if not (PREFIX / 'lib' / dependency).exists(): raise RuntimeError('Build png before extra')
-        src = source('magick'); build = BUILD / 'magick'; build.mkdir(exist_ok=True)
+        png_libraries()
+        src = source('magick'); build = build_tree('magick', ['magick', 'png', 'zlib'])
         without = ('bzlib', 'zip', 'zstd', 'autotrace', 'dps', 'fftw', 'flif', 'fpx', 'djvu', 'fontconfig',
                    'freetype', 'raqm', 'gdi32', 'gslib', 'gvc', 'dmr', 'heic', 'jbig', 'jpeg', 'jxl',
                    'lcms', 'openjp2', 'lqr', 'lzma', 'openexr', 'pango', 'raw', 'rsvg', 'tiff',

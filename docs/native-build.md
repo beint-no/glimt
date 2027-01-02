@@ -18,8 +18,8 @@ uv run --script tools/runtime-smoke.py
 
 Build on the target platform. On Alpine Linux, `native/build.py` defaults to
 `linux-x64-musl` (`macos-arm64` on macOS). `native/Dockerfile.musl` does the
-whole musl build and test. Use `--codecs avif,jpeg,png,resize` for a partial build. Build `png`
-before `extra`. The full test suite needs all codecs for the host.
+whole musl build and test. Use `--codecs avif,jpeg,png,resize` for a partial build.
+The full test suite needs all codecs for the host.
 
 `placeholder-bundles.py` creates empty folders for the platforms that are not
 built here. Smie runs the image corpus, conversion and API tests. The smoke test runs
@@ -44,6 +44,7 @@ CC=clang CXX=clang++ uv run --script native/sanitize.py
 * [sources.json](../native/sources.json) pins archives and [patches](../native/patches/README.md).
   Gitiles archives use a canonical tree hash because timestamps vary. Sources
   and build trees live in `native/.work`, bundles in `native/dist/<platform>/<codec>`.
+  A build tree is reused until a source or patch it is built from changes.
 * The weekly upstream check tracks tagged releases. Run
   `uv run --script native/upstream.py --update --only png,heif` to update
   selected pins and checksums. Review commit-pinned dependencies manually,
